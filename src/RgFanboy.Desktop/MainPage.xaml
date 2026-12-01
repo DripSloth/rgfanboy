@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="RgFanboy_Desktop.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="GpuPlotBrush" Color="#4F55B9"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="GpuPlotBrush" Color="#AEB5FF"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="GpuPlotBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="GpuPlotBrush" Color="#AEB5FF"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <Style x:Key="Surface" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="Padding" Value="20"/>
+            </Style>
+            <Style x:Key="Metric" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+                <Setter Property="FontFamily" Value="Bahnschrift"/>
+                <Setter Property="FontSize" Value="36"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+            <Style x:Key="Muted" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <NavigationView x:Name="Navigation" PaneDisplayMode="Auto" OpenPaneLength="176"
+                        CompactPaneLength="52" CompactModeThresholdWidth="620" ExpandedModeThresholdWidth="900"
+                        IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+                        IsTabStop="False" SelectionChanged="OnNavigate">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="MonitorNav" Content="Monitor" Tag="monitor" Icon="View"/>
+                <NavigationViewItem Content="Cooling" Tag="cooling" Icon="Repair"/>
+                <NavigationViewItem Content="Lighting" Tag="lighting">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE706;"/>
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="AIO display" Tag="display" Icon="Video"/>
+            </NavigationView.MenuItems>
+
+            <Grid>
+                <ScrollViewer x:Name="MonitorView" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="System monitor" Style="{StaticResource TitleTextBlockStyle}"
+                                       AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock x:Name="MonitorSourceText" Text="Checking available sensors…" Style="{StaticResource Muted}"/>
+                        </StackPanel>
+
+                        <CommandBar x:Name="MonitorActions" DefaultLabelPosition="Right" IsOpen="False" OverflowButtonVisibility="Collapsed">
+                            <AppBarButton x:Name="ReadNowButton" Icon="Refresh" Label="Refresh" Click="ReadNowClicked"/>
+                            <AppBarButton x:Name="StartMonitorButton" Icon="Play" Label="Start monitoring" Click="StartMonitorClicked"/>
+                        </CommandBar>
+
+                        <Grid x:Name="MetricGrid" ColumnSpacing="12" RowSpacing="12" SizeChanged="MetricGridResized">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Border x:Name="CpuCard" Style="{StaticResource Surface}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="CPU package" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                    <TextBlock x:Name="CpuValue" Text="—" Style="{StaticResource Metric}" AutomationProperties.Name="CPU package temperature"/>
+                                    <TextBlock x:Name="CpuFanValue" Text="CPU fan —" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="GpuCard" Grid.Column="1" Style="{StaticResource Surface}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="GPU edge" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                    <TextBlock x:Name="GpuValue" Text="—" Style="{StaticResource Metric}" AutomationProperties.Name="GPU edge temperature"/>
+                                    <TextBlock x:Name="HotspotValue" Text="Hotspot —" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="FanCard" Grid.Column="2" Style="{StaticResource Surface}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Case fans" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                    <TextBlock x:Name="CaseFanValue" Text="—" Style="{StaticResource Metric}" AutomationProperties.Name="EZ-Connect RPM"/>
+                                    <TextBlock Text="EZ-Connect tachometer" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Style="{StaticResource Surface}">
+                            <StackPanel Spacing="13">
+                                <TextBlock Text="Temperature history" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                <StackPanel Orientation="Horizontal" Spacing="18">
+                                    <TextBlock Text="━  CPU package" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                    <TextBlock Text="┄  GPU edge" Foreground="{ThemeResource GpuPlotBrush}"/>
+                                </StackPanel>
+                                <Grid ColumnSpacing="10" Height="180">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock x:Name="TopTemperature" Text="100 °C" Style="{StaticResource Muted}"/>
+                                    <TextBlock x:Name="MidTemperature" Grid.Row="1" Text="50 °C" Style="{StaticResource Muted}"/>
+                                    <TextBlock x:Name="BottomTemperature" Grid.Row="2" Text="0 °C" Style="{StaticResource Muted}"/>
+                                    <Grid x:Name="TrendSurface" Grid.Column="1" Grid.RowSpan="3" SizeChanged="TrendResized">
+                                        <Border BorderThickness="0,1,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" VerticalAlignment="Center"/>
+                                        <Canvas IsHitTestVisible="False">
+                                            <Polyline x:Name="CpuLine" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2.5"/>
+                                            <Polyline x:Name="GpuLine" Stroke="{ThemeResource GpuPlotBrush}" StrokeThickness="2.5" StrokeDashArray="4,2"/>
+                                        </Canvas>
+                                        <TextBlock x:Name="TrendEmpty" Text="Start live monitoring to plot sensor history."
+                                                   Style="{StaticResource Muted}" VerticalAlignment="Center"
+                                                   HorizontalAlignment="Center" Margin="12,0"/>
+                                    </Grid>
+                                </Grid>
+                                <TextBlock x:Name="SampleTime" Text="No sample yet" Style="{StaticResource Muted}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="CoolingView" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Cooling" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock Text="EZ-Connect case fans · BIOS control resumes after a hold or curve session." Style="{StaticResource Muted}"/>
+                        </StackPanel>
+                        <InfoBar x:Name="ElevationNotice" IsOpen="True" IsClosable="False" Severity="Informational"
+                                 Title="Administrator access required for fan control"
+                                 Message="Open an administrator session to use the signed PawnIO driver."
+                                 VerticalAlignment="Top">
+                            <InfoBar.ActionButton>
+                                <Button x:Name="ElevateButton" Content="Open as administrator" Click="ElevateClicked"/>
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                        <CommandBar x:Name="CoolingTools" DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed">
+                            <AppBarButton x:Name="ReadFansButton" Icon="Refresh" Label="Read EZ-Connect" Click="ReadFansClicked"/>
+                        </CommandBar>
+                        <TextBlock x:Name="FanReadings" Text="Read the motherboard to check current duty and RPM."
+                                   Style="{StaticResource Muted}"/>
+                        <Border Style="{StaticResource Surface}">
+                            <StackPanel Spacing="13">
+                                <TextBlock Text="Case fan curve" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBlock Text="Set the EZ-Connect duty for each CPU temperature. Thermal override requests 100% from 80 °C." Style="{StaticResource Muted}"/>
+                                <Grid ColumnSpacing="8" RowSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="118"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="100%" Style="{StaticResource Muted}"/>
+                                    <TextBlock Text="0%" Style="{StaticResource Muted}" VerticalAlignment="Bottom"/>
+                                    <Grid x:Name="CurveSurface" Grid.Column="1" SizeChanged="CurveResized"
+                                          AutomationProperties.Name="Fan curve preview from 0 to 100 degrees Celsius and 0 to 100 percent duty">
+                                        <Border BorderThickness="0,1,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" VerticalAlignment="Center"/>
+                                        <Canvas IsHitTestVisible="False">
+                                            <Polyline x:Name="CurveLine" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2.5"/>
+                                        </Canvas>
+                                    </Grid>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="0 °C" Style="{StaticResource Muted}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="100 °C" Style="{StaticResource Muted}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <CommandBar x:Name="CurveTools" DefaultLabelPosition="Right" IsOpen="False">
+                                    <AppBarButton Label="Open" Icon="OpenFile" Click="OpenCurveClicked"/>
+                                    <AppBarButton Label="Save as" Icon="Save" Click="SaveCurveClicked"/>
+                                    <AppBarButton x:Name="AddPointButton" Label="Add point" Icon="Add" Click="AddPointClicked"/>
+                                </CommandBar>
+                                <Grid ColumnSpacing="10" MaxWidth="450" HorizontalAlignment="Stretch">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="40"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Temperature (°C)" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                    <TextBlock Grid.Column="1" Text="Duty (%)" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                </Grid>
+                                <StackPanel x:Name="CurveRows" MaxWidth="450" Spacing="7"/>
+                                <TextBlock x:Name="CurveState" Text="Curve preview · 0–100 °C" Style="{StaticResource Muted}"/>
+                                <Button x:Name="StartCurveButton" Content="Start curve" Style="{StaticResource AccentButtonStyle}" Click="StartCurveClicked"/>
+                            </StackPanel>
+                        </Border>
+                        <Expander Header="Timed fan boost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="The requested duty must be at least 10 percentage points above the current BIOS duty." Style="{StaticResource Muted}"/>
+                                <StackPanel Spacing="8" MaxWidth="340" HorizontalAlignment="Left">
+                                    <NumberBox x:Name="DutyInput" Header="Duty (%)" Value="100" Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact"/>
+                                    <NumberBox x:Name="SecondsInput" Header="Duration (seconds)" Value="8" Minimum="3" Maximum="30" SpinButtonPlacementMode="Compact"/>
+                                    <Button x:Name="BoostButton" Content="Start boost" Click="BoostClicked"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="LightingView" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Motherboard lighting" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock Text="OpenRGB SDK · 127.0.0.1:6742" Style="{StaticResource Muted}"/>
+                        </StackPanel>
+                        <Border Style="{StaticResource Surface}">
+                            <StackPanel Spacing="14">
+                                <TextBlock Text="Header colour" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBlock x:Name="RgbStatus" Text="Read the controller after starting the OpenRGB SDK server and configuring its LED counts."
+                                           Style="{StaticResource Muted}"/>
+                                <ComboBox x:Name="ZonePicker" Header="Lighting group" SelectedIndex="0" SelectionChanged="ZoneChanged" MaxWidth="390">
+                                    <ComboBoxItem Content="JAF · Case fans and strip" Tag="JAF"/>
+                                    <ComboBoxItem Content="JARGB 1" Tag="JARGB 1"/>
+                                    <ComboBoxItem Content="JARGB 2" Tag="JARGB 2"/>
+                                    <ComboBoxItem Content="JARGB 3 · Radiator fans and AIO ring" Tag="JARGB 3"/>
+                                </ComboBox>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Border x:Name="ColourPreview" Width="34" Height="32" VerticalAlignment="Bottom" CornerRadius="4"
+                                            BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"/>
+                                    <TextBox x:Name="HexColour" Header="Hex colour" Text="408BFF" Width="114" MaxLength="7" TextChanged="HexChanged"/>
+                                    <Button Content="Pick colour" VerticalAlignment="Bottom">
+                                        <Button.Flyout>
+                                            <Flyout>
+                                                <ColorPicker ColorChanged="PickerChanged" IsAlphaEnabled="False" IsHexInputVisible="False"/>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="ReadRgbButton" Content="Read controller" Click="ReadRgbClicked"/>
+                                    <Button x:Name="SetRgbButton" Content="Apply colour" Style="{StaticResource AccentButtonStyle}" Click="SetRgbClicked"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="DisplayView" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Cooler Master display" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock Text="Core Nex Digital · USB telemetry" Style="{StaticResource Muted}"/>
+                        </StackPanel>
+                        <Border Style="{StaticResource Surface}">
+                            <StackPanel Spacing="14">
+                                <TextBlock Text="Display source" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBlock x:Name="DisplayStatus" Text="Check the USB device or start a telemetry session."
+                                           Style="{StaticResource Muted}"/>
+                                <ComboBox x:Name="DisplaySource" Header="Telemetry" SelectedIndex="0" SelectionChanged="DisplaySourceChanged">
+                                    <ComboBoxItem Content="GPU · AMD Adrenalin"/>
+                                    <ComboBoxItem Content="CPU · HWiNFO"/>
+                                    <ComboBoxItem x:Name="DirectDisplaySource" Content="CPU · PawnIO (administrator)"/>
+                                </ComboBox>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="ReadDisplayButton" Content="Check display" Click="ReadDisplayClicked"/>
+                                    <Button x:Name="StartDisplayButton" Content="Start display" Style="{StaticResource AccentButtonStyle}" Click="StartDisplayClicked"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Surface}">
+                            <StackPanel Spacing="9">
+                                <TextBlock Text="Last sent to display" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBlock x:Name="DisplayTemp" Text="—" Style="{StaticResource Metric}"/>
+                                <TextBlock x:Name="DisplayData" Text="No telemetry sent in this session." Style="{StaticResource Muted}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </NavigationView>
+
+        <InfoBar x:Name="ErrorBar" Grid.Row="1" Severity="Error" IsOpen="False" IsClosable="True"/>
+        <Border Grid.Row="2" Padding="16,9" BorderThickness="0,1,0,0"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                Background="{ThemeResource LayerFillColorDefaultBrush}">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Spacing="4">
+                    <TextBlock x:Name="OperationText" Text="Ready" Style="{StaticResource Muted}"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <ProgressBar x:Name="BusyProgress" Height="2" IsIndeterminate="True" Visibility="Collapsed"
+                                 AutomationProperties.Name="Hardware operation in progress"/>
+                </StackPanel>
+                <Button x:Name="StopButton" Grid.Column="1" Content="Stop" Click="StopClicked" IsEnabled="False"
+                        AutomationProperties.Name="Stop active operation"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Page>

@@ -16,9 +16,37 @@ internal static class FanCommands
             return 0;
         }
 
+        using var cancelled = new CancellationTokenSource();
+        ConsoleCancelEventHandler stop = (_, request) =>
+        {
+            request.Cancel = true;
+            cancelled.Cancel();
+        };
+        Console.CancelKeyPress += stop;
+        try
+        {
+            Execute(curve, options.Duty, options.Seconds, options.CurveCount, Console.WriteLine, cancelled.Token);
+            return 0;
+        }
+        catch (OperationCanceledException) when (cancelled.IsCancellationRequested)
+        {
+            Console.WriteLine(curve is null
+                ? "EZ-Connect command cancelled."
+                : "EZ-Connect curve stopped.");
+            return 0;
+        }
+        finally
+        {
+            Console.CancelKeyPress -= stop;
+        }
+    }
+
+    internal static void Execute(FanCurve? curve, int? duty, int seconds, int? sampleCount,
+        Action<string> report, CancellationToken cancellation)
+    {
         using var identity = WindowsIdentity.GetCurrent();
         if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
-            throw new InvalidOperationException("Run motherboard fan commands from an elevated terminal.");
+            throw new InvalidOperationException("Motherboard fan commands require administrator access.");
 
         using var session = new Mutex(false, @"Global\RgFanboy.Ms7E62.Fans");
         try
@@ -34,91 +62,55 @@ internal static class FanCommands
 
         try
         {
-            if (options.Duty is null && curve is null)
+            cancellation.ThrowIfCancellationRequested();
+            if (duty is null && curve is null)
             {
                 using var readOnlyBoard = MotherboardFans.Open();
-                readOnlyBoard.List();
-                return 0;
+                readOnlyBoard.List(report);
+                return;
             }
 
             CheckForOtherFanTools();
             using var board = MotherboardFans.Open(includeCpu: curve is not null);
             var channel = board.OpenEzConnect();
-            return curve is null
-                ? Hold(channel, options.Duty!.Value, options.Seconds)
-                : RunCurve(curve, channel, board.OpenCpuTemperature(), options.CurveCount);
+            cancellation.ThrowIfCancellationRequested();
+
+            if (curve is null)
+            {
+                var result = ManualFanHold.Run(channel, duty!.Value, TimeSpan.FromSeconds(seconds), Wait, Thread.Sleep);
+                report($"EZ-Connect before: {result.Before}");
+                report($"EZ-Connect at manual duty: {result.During}");
+                report($"EZ-Connect after restore: {result.After}");
+                return;
+            }
+
+            var restored = FanCurveSession.Run(curve, channel, board.OpenCpuTemperature(), sampleCount, Wait,
+                Thread.Sleep, observation => report(FormatObservation(observation)));
+            if (restored is FanSample sample)
+                report($"EZ-Connect after restore: {sample}");
         }
         finally
         {
             session.ReleaseMutex();
         }
+
+        void Wait(TimeSpan duration)
+        {
+            if (cancellation.WaitHandle.WaitOne(duration))
+                cancellation.ThrowIfCancellationRequested();
+        }
     }
 
-    private static int Hold(IManualFanChannel channel, int duty, int seconds)
+    private static string FormatObservation(CurveObservation observation)
     {
-        return RunUntilCancelled(wait =>
-        {
-            var result = ManualFanHold.Run(channel, duty, TimeSpan.FromSeconds(seconds), wait, Thread.Sleep);
-            Console.WriteLine($"EZ-Connect before: {result.Before}");
-            Console.WriteLine($"EZ-Connect at manual duty: {result.During}");
-            Console.WriteLine($"EZ-Connect after restore: {result.After}");
-        }, "EZ-Connect hold cancelled. Original duty restored and checked.");
+        string mode = observation.Override is int duty ? $"override {duty}%" : "BIOS";
+        if (observation.Emergency)
+            mode += ", thermal threshold";
+
+        return FormattableString.Invariant(
+            $"CPU {observation.Celsius:0.##} °C, curve demand {observation.Demand}%, {mode}, EZ-Connect {observation.Fan}");
     }
 
-    private static int RunCurve(FanCurve curve, IManualFanChannel channel, Func<float?> readTemperature, int? count)
-    {
-        return RunUntilCancelled(wait =>
-        {
-            var restored = FanCurveSession.Run(curve, channel, readTemperature, count, wait, Thread.Sleep, observation =>
-            {
-                string mode = observation.Override is int duty ? $"override {duty}%" : "BIOS";
-                if (observation.Emergency)
-                    mode += ", thermal threshold";
-
-                Console.WriteLine(FormattableString.Invariant(
-                    $"CPU {observation.Celsius:0.##} °C, curve demand {observation.Demand}%, {mode}, EZ-Connect {observation.Fan}"));
-            });
-
-            if (restored is FanSample sample)
-                Console.WriteLine($"EZ-Connect after restore: {sample}");
-        }, "EZ-Connect curve stopped.");
-    }
-
-    private static int RunUntilCancelled(Action<Action<TimeSpan>> run, string cancellationMessage)
-    {
-        bool cancelled = false;
-        ConsoleCancelEventHandler stop = (_, keyboardEvent) =>
-        {
-            keyboardEvent.Cancel = true;
-            Volatile.Write(ref cancelled, true);
-        };
-
-        Console.CancelKeyPress += stop;
-        try
-        {
-            run(WaitForHold);
-            return 0;
-        }
-        catch (OperationCanceledException)
-        {
-            Console.WriteLine(cancellationMessage);
-            return 0;
-        }
-        finally
-        {
-            Console.CancelKeyPress -= stop;
-        }
-
-        void WaitForHold(TimeSpan duration)
-        {
-            var elapsed = Stopwatch.StartNew();
-            while (!Volatile.Read(ref cancelled) && elapsed.Elapsed < duration)
-                Thread.Sleep(50);
-
-            if (Volatile.Read(ref cancelled))
-                throw new OperationCanceledException();
-        }
-    }
 
     private static void CheckForOtherFanTools()
     {

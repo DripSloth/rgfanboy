@@ -7,7 +7,7 @@
 | v0.3.0 | Custom fan curves and thermal safety mechanisms (complete) |
 | v0.4.0 | RGB controller integration (complete) |
 | v0.5.0 | Direct Cooler Master display communication (complete) |
-| **v0.6.0** | **Unified graphical interface (next)** |
+| **v0.6.0** | **Unified graphical interface (current)** |
 | v0.7.0 | Profiles, automation and system tray |
 | v0.8.0 | Performance optimisation |
 | v1.0.0 | Stable portable release |

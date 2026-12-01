@@ -30,6 +30,10 @@ internal static class CurveTests
         Reject<InvalidDataException>(() => FanCurve.Parse("""
             [{"temperatureC":30,"dutyPercent":40,"unknown":true},{"temperatureC":50,"dutyPercent":60}]
             """), "Unknown field");
+        Reject<InvalidDataException>(() => FanCurve.Create([new(double.NaN, 40), new(50, 60)]),
+            "Reject a blank or invalid temperature from the graphical editor");
+        var edited = FanCurve.Create([new(32.5, 40), new(60, 80)]);
+        Check(FanCurve.Parse(edited.ToJson()).Points.SequenceEqual(edited.Points), "Edited curve JSON round-trip");
         Check(FanCommandOptions.Parse(["fans", "curve", "check", "curve.json"]) ==
             new FanCommandOptions(null, 0, "curve.json", null, true), "Read-only validation option");
         Check(FanCommandOptions.Parse(["fans", "curve", "ez-conn", "curve.json", "--count", "8"]) ==
@@ -83,7 +87,7 @@ internal static class CurveTests
             curve, cancelled, [70, 70], _ => throw new OperationCanceledException()), "Cancellation");
         Check(cancelled.Restores == 1, "Cancellation restores the original output");
 
-        Console.WriteLine("26 curve profile and thermal safety checks passed.");
+        Console.WriteLine("28 curve profile and thermal safety checks passed.");
     }
 
     private static void RunCurve(FanCurve curve, CurveFan fan, float?[] temperatures, Action<TimeSpan>? wait = null)

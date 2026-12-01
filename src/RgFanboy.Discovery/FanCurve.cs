@@ -17,6 +17,8 @@ internal sealed class FanCurve
     private FanCurve(Point[] points) => this.points = points;
 
     internal int PointCount => points.Length;
+    internal IReadOnlyList<Point> Points => Array.AsReadOnly(points);
+    internal string ToJson() => JsonSerializer.Serialize(points, new JsonSerializerOptions { WriteIndented = true });
 
     internal static FanCurve Load(string path) => Parse(File.ReadAllText(path));
 
@@ -32,13 +34,20 @@ internal sealed class FanCurve
             throw new InvalidDataException($"Invalid fan curve JSON: {error.Message}", error);
         }
 
+        return Create(points ?? []);
+    }
+
+    internal static FanCurve Create(IEnumerable<Point> values)
+    {
+        var points = values.ToArray();
         if (points is not { Length: >= 2 and <= 16 })
             throw new InvalidDataException("A fan curve must contain 2–16 points.");
 
         for (int i = 0; i < points.Length; i++)
         {
             var point = points[i];
-            if (point is null || point.TemperatureC is < 0 or > 100 || point.DutyPercent is < 0 or > 100)
+            if (point is null || !double.IsFinite(point.TemperatureC) ||
+                point.TemperatureC is < 0 or > 100 || point.DutyPercent is < 0 or > 100)
                 throw new InvalidDataException("Each point requires a temperature from 0–100 °C and an integer duty from 0–100%.");
 
             if (i > 0 && (point.TemperatureC <= points[i - 1].TemperatureC || point.DutyPercent < points[i - 1].DutyPercent))
@@ -67,7 +76,7 @@ internal sealed class FanCurve
         return points[^1].DutyPercent;
     }
 
-    private sealed record Point(
+    internal sealed record Point(
         [property: JsonPropertyName("temperatureC")] double TemperatureC,
         [property: JsonPropertyName("dutyPercent")] int DutyPercent);
 }

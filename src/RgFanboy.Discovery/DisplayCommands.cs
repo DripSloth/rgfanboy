@@ -78,13 +78,6 @@ internal static class DisplayCommands
 
     private static int Watch(DisplayOptions options)
     {
-        if (!options.UseHwinfo && !options.UseGpu)
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
-                throw new InvalidOperationException("Direct motherboard telemetry requires an elevated terminal and PawnIO. Use --hwinfo for the shared memory backend.");
-        }
-
         using var cancelled = new CancellationTokenSource();
         ConsoleCancelEventHandler stop = (_, request) =>
         {
@@ -94,39 +87,8 @@ internal static class DisplayCommands
         Console.CancelKeyPress += stop;
         try
         {
-            using var display = WindowsAioDisplay.Open();
-            using var board = options.UseHwinfo || options.UseGpu ? null : MotherboardFans.Open(includeCpu: true);
-            using var gpu = options.UseGpu ? AmdGpuSensors.Open(trackHistory: true) : null;
-            var readCpuTemp = board?.OpenCpuTemperature();
-            var readFan = board?.OpenCpuFanRpm();
-            var cpu = new CpuDisplayMetrics();
-            var lastCpuTimes = CpuDisplayMetrics.ReadTimes();
-
-            Console.WriteLine("Cooler Master display telemetry. Press Ctrl+C to stop.");
-            for (int sent = 0; options.Count is not int limit || sent < limit; sent++)
-            {
-                if (cancelled.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(2)))
-                    break;
-
-                var times = CpuDisplayMetrics.ReadTimes();
-                int load = CpuDisplayMetrics.CpuLoad(lastCpuTimes, times) ??
-                    throw new InvalidOperationException("Windows did not provide a fresh CPU load reading.");
-                lastCpuTimes = times;
-                var snapshot = options.UseHwinfo ? HwinfoSensors.Read() : null;
-                var gpuReading = gpu?.Read().SingleOrDefault(reading =>
-                    reading.Name.Contains("RX 7800 XT", StringComparison.OrdinalIgnoreCase));
-                double? temperature = options.UseGpu ? gpuReading?.EdgeCelsius :
-                    snapshot?.CpuTemperature ?? readCpuTemp?.Invoke();
-                double? rpm = options.UseGpu ? gpuReading?.FanRpm :
-                    snapshot?.Fans.SingleOrDefault(fan => fan.Label == "CPU")?.Rpm ?? readFan?.Invoke();
-                string fan = options.UseGpu ? "GPU fan" : "CPU Fan";
-                var frame = new DisplayFrame(load, cpu.ReadClock(), options.UseGpu,
-                    RoundReading(temperature, 125, "temperature"), RoundReading(rpm, 9999, fan + " RPM"));
-                display.Write(frame, cancelled.Token);
-                string source = options.UseGpu ? "GPU edge" : "CPU package";
-                Console.WriteLine($"{source} {frame.Celsius} °C, CPU {frame.CpuLoad}% at {frame.CpuMhz} MHz, {fan} {frame.FanRpm} RPM");
-            }
-
+            Stream(options, () => Console.WriteLine("Cooler Master display telemetry. Press Ctrl+C to stop."),
+                frame => Console.WriteLine(FormatFrame(frame)), cancelled.Token);
             return 0;
         }
         catch (OperationCanceledException) when (cancelled.IsCancellationRequested)
@@ -137,6 +99,59 @@ internal static class DisplayCommands
         {
             Console.CancelKeyPress -= stop;
         }
+    }
+
+    internal static void Stream(DisplayOptions options, Action started, Action<DisplayFrame> report,
+        CancellationToken cancellation, AmdGpuSensors? sharedGpu = null)
+    {
+        if (!options.UseHwinfo && !options.UseGpu)
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+                throw new InvalidOperationException("Direct motherboard telemetry requires an elevated terminal and PawnIO. Use --hwinfo for the shared memory backend.");
+        }
+
+        cancellation.ThrowIfCancellationRequested();
+        using var display = WindowsAioDisplay.Open();
+        using var board = options.UseHwinfo || options.UseGpu ? null : MotherboardFans.Open(includeCpu: true);
+        using var ownedGpu = options.UseGpu && sharedGpu is null ? AmdGpuSensors.Open(trackHistory: true) : null;
+        using var tracking = options.UseGpu ? sharedGpu?.Track() : null;
+        var gpu = options.UseGpu ? sharedGpu ?? ownedGpu : null;
+        var readCpuTemp = board?.OpenCpuTemperature();
+        var readFan = board?.OpenCpuFanRpm();
+        var cpu = new CpuDisplayMetrics();
+        var lastCpuTimes = CpuDisplayMetrics.ReadTimes();
+
+        started();
+        for (int sent = 0; options.Count is not int limit || sent < limit; sent++)
+        {
+            if (cancellation.WaitHandle.WaitOne(TimeSpan.FromSeconds(2)))
+                break;
+
+            var times = CpuDisplayMetrics.ReadTimes();
+            int load = CpuDisplayMetrics.CpuLoad(lastCpuTimes, times) ??
+                throw new InvalidOperationException("Windows did not provide a fresh CPU load reading.");
+            lastCpuTimes = times;
+            var snapshot = options.UseHwinfo ? HwinfoSensors.Read() : null;
+            var gpuReading = gpu?.Read().SingleOrDefault(reading =>
+                reading.Name.Contains("RX 7800 XT", StringComparison.OrdinalIgnoreCase));
+            double? temperature = options.UseGpu ? gpuReading?.EdgeCelsius :
+                snapshot?.CpuTemperature ?? readCpuTemp?.Invoke();
+            double? rpm = options.UseGpu ? gpuReading?.FanRpm :
+                snapshot?.Fans.SingleOrDefault(fan => fan.Label == "CPU")?.Rpm ?? readFan?.Invoke();
+            string fan = options.UseGpu ? "GPU fan" : "CPU Fan";
+            var frame = new DisplayFrame(load, cpu.ReadClock(), options.UseGpu,
+                RoundReading(temperature, 125, "temperature"), RoundReading(rpm, 9999, fan + " RPM"));
+            display.Write(frame, cancellation);
+            report(frame);
+        }
+    }
+
+    internal static string FormatFrame(DisplayFrame frame)
+    {
+        string source = frame.GpuTemperature ? "GPU edge" : "CPU package";
+        string fan = frame.GpuTemperature ? "GPU fan" : "CPU Fan";
+        return $"{source} {frame.Celsius} °C, CPU {frame.CpuLoad}% at {frame.CpuMhz} MHz, {fan} {frame.FanRpm} RPM";
     }
 
     private static int RoundReading(double? value, int max, string label)

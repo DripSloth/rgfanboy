@@ -51,20 +51,20 @@ internal sealed class MotherboardFans : IDisposable
         }
     }
 
-    internal void List()
+    internal void List(Action<string> report)
     {
         controller.Update();
         var tachometers = controller.Sensors
             .Where(sensor => sensor.SensorType == SensorType.Fan)
             .ToDictionary(sensor => sensor.Index);
 
-        Console.WriteLine($"{TargetBoard} / {controller.Name}");
-        Console.WriteLine($"{"Channel",-20} {"PWM",-28} {"Reading",-29} Manual hold");
+        report($"{TargetBoard} / {controller.Name}");
+        report($"{"Channel",-20} {"PWM",-28} {"Reading",-29} Manual hold");
         foreach (var pwm in controller.Sensors.Where(sensor => sensor.SensorType == SensorType.Control).OrderBy(sensor => sensor.Index))
         {
             string label = IsEzConnect(pwm) ? "ez-conn" : $"index-{pwm.Index}";
             var sample = new FanSample(pwm.Value, tachometers.GetValueOrDefault(pwm.Index)?.Value);
-            Console.WriteLine($"{label,-20} {pwm.Name,-28} {sample,-29} {(IsEzConnect(pwm) ? "supported" : "telemetry only")}");
+            report($"{label,-20} {pwm.Name,-28} {sample,-29} {(IsEzConnect(pwm) ? "supported" : "telemetry only")}");
         }
     }
 

@@ -6,7 +6,7 @@ Build one lightweight Windows 11 desktop app for custom fan curves, RGB control 
 
 ## Decisions
 
-- Use C#. The UI framework and hardware-access libraries are open decisions.
+- Use C#. Choose WinUI 3 with Windows App SDK 2.7.0 for the desktop interface. Native Windows 11 navigation, theming, accessibility and colour picking support the application's controls and day-to-day use. The unpackaged x64 preview carries the WinUI runtime locally and shares the tested C# hardware backends with the CLI. [WinUI overview](https://learn.microsoft.com/windows/apps/winui/winui3/) · [Windows App SDK release channels](https://learn.microsoft.com/windows/apps/windows-app-sdk/release-channels)
 - Keep hardware access separate from the UI and fan-curve logic so the logic can be tested without the target PC.
 - Use an x64 .NET 10 console tool for snapshots, foreground monitoring, fan control, motherboard lighting and display telemetry. Hardware providers sit behind the console entry point. See the [build and run commands](../README.md).
 - Use Windows Configuration Manager for present USB metadata and evaluate the installed AMD ADLX driver library locally for GPU readings. Any external release that includes ADLX integration needs a distribution review under the [AMD ADLX SDK licence](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX/blob/main/ADLX%20SDK%20License%20Agreement.pdf), including its object-code distribution and end-user licence provisions. The prototype uses the system copy of the DLL.
@@ -112,6 +112,21 @@ The CPU page takes package temperature and CPU fan tachometer readings from the 
 | Live CPU and GPU sequence | An attended run completed five writes per mode. The CPU page sent package temperatures from 57 down to 47 °C and CPU fan readings from 1,035 to 1,137 RPM. The GPU page then sent 42–43 °C edge temperature and 0 RPM. Both commands exited with status 0. |
 | Physical display and idle behaviour | The operator observed figures consistent with the attended test and confirmed the screen went completely dark after the sender stopped. The exact blanking delay and individual icons and bars were not measured. |
 | Missing optional sensor source | `display watch --hwinfo --count 1` reported missing HWiNFO shared memory and exited with status 1 before sending a report. |
+
+## Desktop interface
+
+**v0.6.0 — Unified graphical interface (current).** The x64 WinUI preview exposes the same backends as the CLI. It starts with a standard-user snapshot and holds one hardware operation at a time. The Cooling view can open a separate elevated window for the PawnIO backend. Closing during a fan override requests cancellation and waits for the shared BIOS restoration check before closing.
+
+On the test PC, terminating and then reinitialising ADLX in one process caused an access violation in the second native initialisation call. The desktop keeps one initialised ADLX session for the window's lifetime and requests metric tracking only while a live monitor or GPU display session is active. [AMD ADLX interface lifetime guidance](https://gpuopen.com/manuals/adlx/programming-with-adlx/adlx-programming-guide/quick-start/initializing-adlx-with-the-adlx-helpers/)
+
+| Preview check on 2 December 2026 | Result |
+| --- | --- |
+| WinUI window and monitor | The unpackaged Release executable opened as a standard user. UI automation started live sampling, observed three samples, and stopped the session. The window rendered the Radeon temperature and history. |
+| Curve editor | The sample curve displayed four points. UI automation added and removed a point, and the validated JSON model passed a save and reload round-trip. The standard-user fan boost was disabled. |
+| Lighting | When OpenRGB was absent, the UI reported the missing controller and disabled Apply. A simulated controller with two configured JAF LEDs received the expected single-zone `#102030` update from the GUI. |
+| AIO display | The GUI identified the 64-byte USB output report and sent live Radeon telemetry, including a 46 °C sample, through the existing HID writer. UI automation stopped the sender and confirmed the idle status. |
+
+Live elevated fan control through the new window and the full light, high-contrast and scaling verification remain open.
 
 ## Candidate interfaces
 

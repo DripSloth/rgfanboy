@@ -29,7 +29,7 @@ internal sealed class AmdGpuSensors : IDisposable
     private const int MetricsFanSpeed = 11;
 
     private readonly nint system;
-    private readonly bool tracking;
+    private bool tracking;
     private nint monitoring;
 
     private AmdGpuSensors(nint system, nint monitoring, bool tracking)
@@ -83,6 +83,30 @@ internal sealed class AmdGpuSensors : IDisposable
         {
             Release(gpus);
         }
+    }
+
+    internal IDisposable Track()
+    {
+        ObjectDisposedException.ThrowIf(monitoring == 0, this);
+        if (tracking)
+            throw new InvalidOperationException("GPU telemetry tracking is already active in this session.");
+        Check(Method<TrackingCommand>(monitoring, MonitoringStartTracking)(monitoring), "starting GPU metrics tracking");
+        tracking = true;
+        return new TrackingSession(this);
+    }
+
+    private void StopTracking()
+    {
+        ObjectDisposedException.ThrowIf(monitoring == 0, this);
+        if (!tracking)
+            return;
+        Check(Method<TrackingCommand>(monitoring, MonitoringStopTracking)(monitoring), "stopping GPU metrics tracking");
+        tracking = false;
+    }
+
+    private sealed class TrackingSession(AmdGpuSensors owner) : IDisposable
+    {
+        public void Dispose() => owner.StopTracking();
     }
 
     public void Dispose()
