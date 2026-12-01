@@ -160,7 +160,13 @@ internal sealed class DesktopProfileStore(string directory)
         if (!Enum.IsDefined(profile.DisplaySource) || !Enum.IsDefined(profile.Routine))
             throw new InvalidDataException("The profile contains an unknown display source or routine.");
 
-        return profile with { Name = name, Header = header, Colour = rgb.ColourText };
+        return profile with
+        {
+            Name = name,
+            Header = header,
+            Colour = rgb.ColourText,
+            DisplaySource = profile.DisplaySource == ProfileDisplaySource.Hwinfo ? ProfileDisplaySource.PawnIo : profile.DisplaySource
+        };
     }
 
     private static T Read<T>(string path) where T : class

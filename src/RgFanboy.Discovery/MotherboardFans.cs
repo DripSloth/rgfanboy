@@ -16,6 +16,9 @@ internal sealed class MotherboardFans : IDisposable
 
     private readonly Computer computer;
     private readonly IHardware controller;
+    // Each driver access is serialised. The fan session never holds this lock
+    // while waiting for a sample or for BIOS duty restoration.
+    private readonly object access = new();
 
     private MotherboardFans(Computer computer, IHardware controller)
     {
@@ -51,7 +54,25 @@ internal sealed class MotherboardFans : IDisposable
         }
     }
 
+    internal static bool PawnIoInstalled
+    {
+        get
+        {
+            using var service = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO");
+            return service is not null;
+        }
+    }
+
     internal void List(Action<string> report)
+    {
+        List<string> lines = [];
+        lock (access)
+            ListCore(lines.Add);
+        foreach (string line in lines)
+            report(line);
+    }
+
+    private void ListCore(Action<string> report)
     {
         controller.Update();
         var tachometers = controller.Sensors
@@ -70,16 +91,28 @@ internal sealed class MotherboardFans : IDisposable
 
     internal IManualFanChannel OpenEzConnect()
     {
+        lock (access)
+            return OpenEzConnectCore();
+    }
+
+    private IManualFanChannel OpenEzConnectCore()
+    {
         controller.Update();
         ISensor? pwm = controller.Sensors.SingleOrDefault(sensor => sensor.SensorType == SensorType.Control && IsEzConnect(sensor));
         ISensor? tachometer = controller.Sensors.SingleOrDefault(sensor => sensor.SensorType == SensorType.Fan && IsEzConnect(sensor));
         if (pwm?.Control is not IControl control || tachometer is null)
             throw new InvalidOperationException("The verified EZ-Connect control and tachometer pair was not found.");
 
-        return new EzConnectChannel(controller, pwm, tachometer, control);
+        return new EzConnectChannel(access, controller, pwm, tachometer, control);
     }
 
     internal Func<float?> OpenCpuTemperature()
+    {
+        lock (access)
+            return OpenCpuTemperatureCore();
+    }
+
+    private Func<float?> OpenCpuTemperatureCore()
     {
         var cpu = computer.Hardware.SingleOrDefault(device => device.HardwareType == HardwareType.Cpu);
         if (cpu is null || !cpu.Name.Contains("AMD Ryzen 7 7800X3D", StringComparison.OrdinalIgnoreCase))
@@ -95,19 +128,28 @@ internal sealed class MotherboardFans : IDisposable
 
         float? ReadFreshTemperature()
         {
-            long start = Stopwatch.GetTimestamp();
-            sensor.ClearValues();
-            // The pinned library records one history point per four successful sensor updates.
-            for (int read = 0; read < 4; read++)
-                cpu.Update();
+            lock (access)
+            {
+                long start = Stopwatch.GetTimestamp();
+                sensor.ClearValues();
+                // The pinned library records one history point per four successful sensor updates.
+                for (int read = 0; read < 4; read++)
+                    cpu.Update();
 
-            return Stopwatch.GetElapsedTime(start) <= TimeSpan.FromSeconds(1) && sensor.Values.Any()
-                ? sensor.Value
-                : null;
+                return Stopwatch.GetElapsedTime(start) <= TimeSpan.FromSeconds(1) && sensor.Values.Any()
+                    ? sensor.Value
+                    : null;
+            }
         }
     }
 
     internal Func<float?> OpenCpuFanRpm()
+    {
+        lock (access)
+            return OpenCpuFanRpmCore();
+    }
+
+    private Func<float?> OpenCpuFanRpmCore()
     {
         controller.Update();
         var tachometer = controller.Sensors.SingleOrDefault(sensor =>
@@ -117,25 +159,43 @@ internal sealed class MotherboardFans : IDisposable
 
         return () =>
         {
-            controller.Update();
-            return tachometer.Value;
+            lock (access)
+            {
+                controller.Update();
+                return tachometer.Value;
+            }
         };
     }
 
-    public void Dispose() => computer.Close();
+    public void Dispose()
+    {
+        lock (access)
+            computer.Close();
+    }
 
     private static bool IsEzConnect(ISensor sensor) => sensor.Index == EzConnectIndex && sensor.Name == EzConnectLabel;
 
-    private sealed class EzConnectChannel(IHardware controller, ISensor pwm, ISensor tachometer, IControl control) : IManualFanChannel
+    private sealed class EzConnectChannel(object access, IHardware controller, ISensor pwm, ISensor tachometer, IControl control) : IManualFanChannel
     {
         public FanSample Read()
         {
-            controller.Update();
-            return new FanSample(pwm.Value, tachometer.Value);
+            lock (access)
+            {
+                controller.Update();
+                return new FanSample(pwm.Value, tachometer.Value);
+            }
         }
 
-        public void SetDuty(int percent) => control.SetSoftware(percent);
+        public void SetDuty(int percent)
+        {
+            lock (access)
+                control.SetSoftware(percent);
+        }
 
-        public void Restore() => control.SetDefault();
+        public void Restore()
+        {
+            lock (access)
+                control.SetDefault();
+        }
     }
 }

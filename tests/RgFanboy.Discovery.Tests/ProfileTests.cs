@@ -16,7 +16,11 @@ internal static class ProfileTests
             Check(saved.Name == "Quiet" && saved.Header == "JAF" && saved.Colour == "#306090", "normalised settings");
             var loaded = store.Load(profile.Id);
             Check(loaded.Id == saved.Id && loaded.Curve.SequenceEqual(saved.Curve) &&
-                loaded.DisplaySource == ProfileDisplaySource.Hwinfo && loaded.Routine == ProfileRoutine.Monitor, "round trip");
+                loaded.DisplaySource == ProfileDisplaySource.PawnIo && loaded.Routine == ProfileRoutine.Monitor, "round trip");
+            string savedPath = Path.Combine(folder, $"{profile.Id:N}.json");
+            File.WriteAllText(savedPath, File.ReadAllText(savedPath).Replace("\"PawnIo\"", "\"Hwinfo\"", StringComparison.Ordinal));
+            Check(store.Load(profile.Id).DisplaySource == ProfileDisplaySource.PawnIo, "load legacy HWiNFO display profile as native CPU");
+            Check(File.ReadAllText(savedPath).Contains("\"Hwinfo\"", StringComparison.Ordinal), "leave legacy file intact until saved");
             Reject<InvalidOperationException>(() => store.Save(profile with { Id = Guid.NewGuid(), Name = "quiet" }));
             Reject<InvalidDataException>(() => store.Save(profile with { Colour = "wrong" }));
             Reject<InvalidDataException>(() => store.Save(profile with { Curve = [new(50, 80), new(40, 90)] }));
@@ -36,7 +40,7 @@ internal static class ProfileTests
             Check(catalogue.Profiles.Count == 1 && catalogue.Problems.Count == 1, "report corruption without hiding valid profiles");
             store.Delete(profile.Id);
             Check(store.ReadStartup() is null && store.ReadCatalogue().Profiles.Count == 0, "remove the start-up link with the profile");
-            Console.WriteLine("16 profile checks passed.");
+            Console.WriteLine("18 profile checks passed.");
         }
         finally
         {

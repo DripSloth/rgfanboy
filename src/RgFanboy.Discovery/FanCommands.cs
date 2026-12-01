@@ -42,7 +42,7 @@ internal static class FanCommands
     }
 
     internal static void Execute(FanCurve? curve, int? duty, int seconds, int? sampleCount,
-        Action<string> report, CancellationToken cancellation)
+        Action<string> report, CancellationToken cancellation, Func<MotherboardFans>? openSharedBoard = null)
     {
         using var identity = WindowsIdentity.GetCurrent();
         if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
@@ -65,13 +65,14 @@ internal static class FanCommands
             cancellation.ThrowIfCancellationRequested();
             if (duty is null && curve is null)
             {
-                using var readOnlyBoard = MotherboardFans.Open();
-                readOnlyBoard.List(report);
+                using var ownReadOnlyBoard = openSharedBoard is null ? MotherboardFans.Open() : null;
+                (ownReadOnlyBoard ?? openSharedBoard!()).List(report);
                 return;
             }
 
             CheckForOtherFanTools();
-            using var board = MotherboardFans.Open(includeCpu: curve is not null);
+            using var ownBoard = openSharedBoard is null ? MotherboardFans.Open(includeCpu: curve is not null) : null;
+            var board = ownBoard ?? openSharedBoard!();
             var channel = board.OpenEzConnect();
             cancellation.ThrowIfCancellationRequested();
 

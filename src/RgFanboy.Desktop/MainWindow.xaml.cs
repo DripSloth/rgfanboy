@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
         };
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        AppTitleBar.Subtitle = Shell.IsElevated ? "Administrator" : "v0.8";
+        AppTitleBar.Subtitle = Shell.IsElevated ? "Administrator" : "v0.8.3";
         AppWindow.Resize(new SizeInt32(1280, 936));
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         AppWindow.SetIcon(iconPath);
@@ -39,7 +39,12 @@ public sealed partial class MainWindow : Window
             if (args.DidVisibilityChange || args.DidPresenterChange)
                 UpdateWindowVisibility();
         };
-        Activated += (_, _) => UpdateWindowVisibility();
+        Activated += (_, args) =>
+        {
+            UpdateWindowVisibility();
+            if (args.WindowActivationState != WindowActivationState.Deactivated)
+                Shell.RefreshDriverStatus();
+        };
         if (!Shell.IsElevated)
         {
             tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this), iconPath, () => Shell.CanStop,
@@ -68,7 +73,7 @@ public sealed partial class MainWindow : Window
             tray?.Dispose();
             resourceTimer.Stop();
             process.Dispose();
-            Shell.ReleaseGpu();
+            Shell.ReleaseHardware();
         };
     }
 

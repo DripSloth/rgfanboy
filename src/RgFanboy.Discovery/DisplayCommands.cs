@@ -102,7 +102,7 @@ internal static class DisplayCommands
     }
 
     internal static void Stream(DisplayOptions options, Action started, Action<DisplayFrame> report,
-        CancellationToken cancellation, AmdGpuSensors? sharedGpu = null)
+        CancellationToken cancellation, AmdGpuSensors? sharedGpu = null, Func<MotherboardFans>? openSharedBoard = null)
     {
         if (!options.UseHwinfo && !options.UseGpu)
         {
@@ -113,7 +113,9 @@ internal static class DisplayCommands
 
         cancellation.ThrowIfCancellationRequested();
         using var display = WindowsAioDisplay.Open();
-        using var board = options.UseHwinfo || options.UseGpu ? null : MotherboardFans.Open(includeCpu: true);
+        bool useBoard = !options.UseHwinfo && !options.UseGpu;
+        using var ownBoard = useBoard && openSharedBoard is null ? MotherboardFans.Open(includeCpu: true) : null;
+        var board = useBoard ? ownBoard ?? openSharedBoard!() : null;
         using var ownedGpu = options.UseGpu && sharedGpu is null ? AmdGpuSensors.Open(trackHistory: true) : null;
         using var tracking = options.UseGpu ? sharedGpu?.Track() : null;
         var gpu = options.UseGpu ? sharedGpu ?? ownedGpu : null;

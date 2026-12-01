@@ -1,6 +1,6 @@
 # RGfanBoy
 
-RgFanboy is a Windows 11 desktop hardware-control project. The WinUI app brings monitoring, EZ-Connect fan control, motherboard lighting and Cooler Master display telemetry into one window. The command-line tools remain available. See the [development roadmap](docs/roadmap.md).
+RgFanboy is a Windows 11 desktop app for monitoring, EZ-Connect fan control, motherboard lighting and Cooler Master display telemetry. It talks directly to the hardware on the tested PC. **Get signed PawnIO** opens the official driver download for one-time setup. Once it is installed, **Restart as administrator** enables motherboard access in the same app. The command-line tools remain available. See the [development roadmap](docs/roadmap.md).
 
 ## Run the desktop app
 
@@ -15,14 +15,14 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-The window follows Windows' light, dark or high-contrast theme. It takes a sensor snapshot on launch. **Start monitoring** refreshes readings and plots recent temperatures until you press **Stop**.
+Live monitoring starts when RgFanboy opens. **Home** shows sensor readings and recent temperatures, with shortcuts for fan controls, lighting, the AIO display and profiles. To pause monitoring or read a single sample, open the Home toolbar's **More** menu. The title bar shows RgFanboy's own CPU usage and RAM working set.
 
-- **Cooling** opens, edits and saves the same JSON curves as the CLI. Use **Open as administrator** for a separate elevated window when you need PawnIO fan readings, a timed boost or a curve session. **Stop** and window close wait for the backend to finish restoring BIOS control.
-- **Lighting** reads the local OpenRGB controller and applies a colour to one configured header. Configure LED counts in OpenRGB before applying colours.
-- **AIO display** checks the USB interface and streams the selected telemetry source until **Stop**. GPU telemetry and HWiNFO mode can run in the standard window. Direct motherboard telemetry uses the administrator window.
+- **Cooling** opens, edits and saves the same JSON curves as the CLI. With motherboard access enabled, read fan duty and RPM, run a timed boost or start a curve. **Stop fans** and window close wait for the backend to finish restoring BIOS control.
+- **Lighting** detects the MSI controller through Windows HID. Choose a header and apply a solid colour or turn that group off. For profiles, RgFanboy detects the controller automatically when it applies the saved colour.
+- **AIO display** sends telemetry over USB. Choose GPU temperature and fan RPM through the AMD graphics driver, or CPU package temperature and CPU fan RPM through PawnIO. Both modes can run alongside fan control, lighting and live monitoring. **Stop display** stops only the display.
 - **Profiles** saves the current fan curve, selected lighting header and colour, and AIO source. **Load settings** fills in the controls. **Run routine** also performs the single action saved with the profile.
 
-Choose **Use selected at launch** to load a profile and run its routine whenever RgFanboy opens. **Clear startup profile** restores the default sensor snapshot. A routine that uses PawnIO requires an administrator session. **Open as administrator** loads the startup settings and waits for an explicit hardware command.
+Choose **Use selected at launch** to load a profile and run its routine whenever RgFanboy opens. **Clear startup profile** returns to live monitoring alone at launch. A routine that uses PawnIO requires an administrator session. **Restart as administrator** loads startup settings and waits for an explicit control action. Existing profiles that selected HWiNFO now select the native CPU source.
 
 In the standard-user window, **Hide to tray** keeps an active session running in the background. The monitor keeps sampling and redraws its recent history when you return to it. Use the notification-area icon to show the window, stop the active operation or exit. Closing the window requests shutdown and waits for any active fan restoration.
 
@@ -49,9 +49,9 @@ if (-not $dotnet) { $dotnet = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe' }
 
 Monitoring runs in the foreground for the duration of the command. Discovery uses Windows metadata and installed AMD telemetry. The BIOS retains control of the motherboard fans.
 
-## CPU temperature and motherboard fan RPM
+## Optional CLI diagnostics via HWiNFO
 
-Start [HWiNFO64 Portable](https://www.hwinfo.com/download/) in **Sensors-only** mode, enable **Shared Memory Support** in its settings, and keep its sensor monitor running. RgFanboy reads the export for the Ryzen 7 7800X3D and MSI MS-7E62 target configuration.
+The desktop app reads these sensors through PawnIO. For a comparison with the legacy CLI reader, start [HWiNFO64 Portable](https://www.hwinfo.com/download/) in **Sensors-only** mode and enable **Shared Memory Support**. Close it before running a fan override.
 
 ```powershell
 & $dotnet run --configuration Release --project .\src\RgFanboy.Discovery -- sensors --hwinfo
@@ -89,13 +89,7 @@ The check command validates the JSON without elevation. Run curve control from a
 
 ## Motherboard ARGB
 
-Extract [OpenRGB 1.1 for Windows x64 (portable)](https://openrgb.org/releases.html) to a folder of your choice. From that folder, start OpenRGB as a standard user with its SDK server bound to loopback. Keep this instance open while running the RGB commands.
-
-```powershell
-.\OpenRGB.exe --gui --server --server-host 127.0.0.1 --server-port 6742 --noautoconnect
-```
-
-Use OpenRGB as the active lighting controller during testing. In OpenRGB, select **MSI MYSTIC LIGHT**, choose **Direct** mode and use **Edit Zone** to set the LED count for each connected header. Keep the factory zone names. Use the actual wired LED count for each header, accounting for whether splitters mirror the signal or LEDs are wired in series. Save a profile of the configured lighting before experimenting so you can reload it later. [OpenRGB zone sizing guide](https://openrgb.org/resize.html)
+The direct backend uses the Windows HID driver for the MSI MAG B850 TOMAHAWK MAX WIFI (MS-7E62). A standard Windows account can set one solid colour per header. LED counts are unnecessary for solid colours. Close any other app that is actively controlling the same device.
 
 From the repository root, run:
 
@@ -104,11 +98,11 @@ From the repository root, run:
 & $dotnet run --configuration Release --project .\src\RgFanboy.Discovery -- rgb set JAF 204080
 ```
 
-- `rgb list` reports the configured LED counts for `JAF` and `JARGB 1` through `JARGB 3`. OpenRGB requires the count to be configured manually.
-- `rgb set` applies one solid colour to a configured zone in Direct mode. Supply six hex digits in red, green and blue order. Quote zone names containing spaces, such as `"JARGB 1"`.
-- RgFanboy checks the returned OpenRGB colour state. To restore your preferred lighting, reload its OpenRGB profile. For an originally dark zone, send `000000` before resetting the LED count. The test PC's case fans retained their last colour after the temporary count was reset. The MSI driver can resend its cached data for other headers during a zone update.
+- `rgb list` checks the device identity and reads its current configuration. It lists `JAF` and `JARGB 1` through `JARGB 3`.
+- `rgb set` accepts six hex digits in red, green and blue order. Quote zone names containing spaces, such as `"JARGB 3"`. Use `000000` to turn the group off.
+- RgFanboy edits the live configuration and checks the controller's readback. It leaves the board's saved settings in place. Use an RgFanboy profile to reapply a colour when the app opens.
 
-OpenRGB is a separate optional application. Its MSI HID controller worked without elevation on the test PC. JAF changes the three side fans, the rear fan and the case light strip together. JARGB 3 changes the three radiator fans and the ring around the AIO display together. The full LED counts and remaining physical groups are tracked in the [project brief](docs/project-brief.md#motherboard-lighting).
+On the target wiring, JAF controls the three side fans, rear fan and case light strip. JARGB 3 controls the three radiator fans and the ring around the AIO display. [Supported controller and verification](docs/project-brief.md#native-motherboard-lighting)
 
 ## Cooler Master AIO display
 

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build one lightweight Windows 11 desktop app for custom fan curves, RGB control and the features supported by the Cooler Master AIO display. Keep idle resource use low.
+Build one lightweight Windows 11 desktop app for custom fan curves, RGB control and the features supported by the Cooler Master AIO display. RgFanboy owns the hardware sessions so day-to-day control requires only this app and the relevant drivers. Keep idle resource use low.
 
 ## Decisions
 
@@ -83,7 +83,7 @@ The trial verified changing real PWM and RPM in response to the curve and a retu
 
 ## Motherboard lighting
 
-**v0.4.0 — RGB controller integration (complete).** Use OpenRGB 1.1 as a separately installed or portable GPL-2.0 application. RgFanboy uses the SDK v6 protocol over IPv4 loopback. OpenRGB handles HID access and stays outside the RgFanboy distribution. The CLI lists the four target headers and can set a solid colour on an explicitly configured Direct-mode zone. It sends a zone LED update and checks OpenRGB's returned colour buffer. [OpenRGB releases](https://openrgb.org/releases.html) · [SDK protocol](https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/8e16de2/Documentation/OpenRGBSDK.md) · [MS-7E62 controller support](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3210)
+**v0.4.0 — RGB controller integration (complete).** The initial commissioning used OpenRGB 1.1 and its SDK v6 protocol to map the target headers. Its Direct mode required configured LED counts. The v0.8.2 native backend supersedes that runtime path. [MS-7E62 controller support](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3210)
 
 | Check on 1 December 2026 | Result |
 | --- | --- |
@@ -115,7 +115,7 @@ The CPU page takes package temperature and CPU fan tachometer readings from the 
 
 ## Desktop interface
 
-**v0.6.0 — Unified graphical interface (complete).** The x64 WinUI app exposes the same backends as the CLI. It starts with a standard-user snapshot and holds one hardware operation at a time. The Cooling view can open a separate elevated window for the PawnIO backend. Closing during a fan override requests cancellation and waits for the shared BIOS restoration check before closing.
+**v0.6.0 — Unified graphical interface (complete).** The x64 WinUI app exposes the same backends as the CLI. The initial preview started with a standard-user snapshot and held one hardware operation at a time. The Cooling view can open a separate elevated window for the PawnIO backend. Closing during a fan override requests cancellation and waits for the shared BIOS restoration check before closing.
 
 On the test PC, terminating and then reinitialising ADLX in one process caused an access violation in the second native initialisation call. The desktop keeps one initialised ADLX session for the window's lifetime and requests metric tracking only while a live monitor or GPU display session is active. [AMD ADLX interface lifetime guidance](https://gpuopen.com/manuals/adlx/programming-with-adlx/adlx-programming-guide/quick-start/initializing-adlx-with-the-adlx-helpers/)
 
@@ -132,7 +132,7 @@ The dark desktop and a compact layout were checked at 125% scaling. Light, high-
 
 ## Profiles, automation and system tray
 
-**v0.7.0 — Profiles, automation and system tray (complete).** Store versioned JSON per Windows user. A profile includes curve points, one lighting header and colour, an AIO source, and a routine. Loading a profile populates the controls. Running it can start monitoring, apply the saved colour, run the case fan curve or send AIO telemetry. The startup selection runs the saved routine when RgFanboy opens. The normal default is a sensor snapshot.
+**v0.7.0 — Profiles, automation and system tray (complete).** Store versioned JSON per Windows user. A profile includes curve points, one lighting header and colour, an AIO source, and a routine. Loading a profile populates the controls. Running it can start monitoring, apply the saved colour, run the case fan curve or send AIO telemetry. The startup selection runs the saved routine when RgFanboy opens.
 
 The standard-user window uses the Windows notification area for Show, Stop and Exit. Hiding keeps the user's active session running. Tray Exit and normal window close share the same cancellation path. Administrator windows keep the hardware controls visible. [Windows notification-area API](https://learn.microsoft.com/en-us/windows/win32/shell/notification-area)
 
@@ -163,6 +163,32 @@ The comparison below used standard-user x64 Release builds on the target PC on 2
 Visible live monitoring used 97–98% less CPU time. Tray monitoring used 89% less. The elevated CPU use in the first visible-idle sample did not recur on the repeat.
 
 Desktop automation verified startup monitoring, a saved curve and lighting and display settings loaded into deferred views, read-only USB display inspection, and the native tray Stop and Exit commands. While minimised, the dashboard stopped updating and caught up on restore. Monitoring also continued in the tray.
+
+## Desktop usability follow-up
+
+**v0.8.1** starts read-only monitoring on launch. The Home toolbar groups fan controls, lighting connection, AIO display and profiles. Pause and single-sample commands sit in the More menu. Hardware actions use text status and a context-dependent Stop button. The title bar samples the app's process CPU time and RAM working set every two seconds while the readout is visible.
+
+Live monitoring can run alongside one control operation. GPU monitoring and AIO GPU mode share the same ADLX session. During a direct motherboard command, the monitor releases its controller instance and uses HWiNFO if available. It continues collecting GPU data and automatically resumes direct motherboard reads when the command finishes. The existing fan stop and shutdown paths wait for BIOS restoration.
+
+In v0.8.1, Lighting reported OpenRGB connection problems in its own view.
+
+On 2 December 2026, the v0.8.1 test used an isolated OpenRGB 1.1 loopback server to enumerate the controller. Desktop automation verified a simulated JAF write while monitoring collected samples. A live Cooler Master GPU session also ran alongside monitoring, including pause and resume, and tray testing confirmed sampling continued while hidden. Elevated PawnIO operation during live monitoring remains open for target-PC verification.
+
+## Native motherboard lighting
+
+**v0.8.2** uses Windows HID directly on the MSI MAG B850 TOMAHAWK MAX WIFI (MS-7E62). It verifies board identity, the `0DB0:0076` device, HID revision `0001`, usage `FF00:0001` and the 761-byte Windows feature buffer. The backend reads report `0x50`, edits one 16-byte lighting record, clears the store flag and verifies the returned mode and colour. This supports whole-header solid colours and Off without an SDK server or LED counts. The implementation uses the published protocol field layout and Windows HID APIs. [MSI 800-series protocol notes](https://github.com/Delcado19/msi-mystic-light/blob/08f00d3d2f21d148daef76921c524bc12c8eb0ed/docs/MB_800_HID_PROTOCOL.md) · [Windows HID feature reports](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/hidsdi/nf-hidsdi-hidd_setfeature)
+
+On 2 December 2026, the standard-user CLI and desktop sent native lighting updates on the target PC with OpenRGB absent. The desktop set JAF to `#180820`, set JARGB 3 to `#081820`, then turned JARGB 3 off while the USB display streamed live GPU telemetry. The controller returned the requested values. The unrelated records stayed byte-for-byte identical and the original report read back after the temporary test.
+
+v0.8.2 gave lighting, the AIO display and cooling independent sessions. In that version, cooling and direct CPU AIO mode opened separate motherboard objects and took turns using PawnIO. Per-LED effects, GPU lighting and the physical wiring on JARGB 1 and JARGB 2 remain unverified.
+
+## Shared motherboard access
+
+**v0.8.3** uses one LibreHardwareMonitor motherboard connection per desktop process. Monitoring, CPU display output and fan control share it. The connection serialises individual driver reads and writes, and the fan routine continues to require fresh CPU readings and verified BIOS restoration. The window closes the shared connection after all active operations finish. Stop fans and Stop display cancel their respective work independently.
+
+The desktop uses direct CPU temperature and fan RPM through the official signed PawnIO driver. Home exposes driver setup and an administrator restart. The display menu offers native CPU and GPU sources, and legacy HWiNFO display profiles load as native CPU. The HWiNFO reader remains in the optional CLI diagnostics. [PawnIO official edition](https://pawnio.eu/) · [HWiNFO licences](https://www.hwinfo.com/licenses/)
+
+On 2 December 2026, the target PC ran live monitoring, CPU AIO display output and a fan curve in one elevated window without HWiNFO. EZ-Connect reported 75% duty at 1,351 RPM before the curve and 96% at 1,799 RPM during it. The AIO received CPU temperature and CPU fan RPM while the override was active. Stop fans completed the BIOS restoration check and left the display streaming. Pausing live monitoring left the display streaming as well. The independent final EZ-Connect read reported 78% and 1,428 RPM. Restart as administrator replaced the standard window with the full-access window.
 
 ## Candidate interfaces
 

@@ -59,7 +59,7 @@ public sealed partial class MainPage
     {
         if (ProfileActions is null || ClearStartupButton is null)
             return;
-        bool idle = activeOperation is null;
+        bool idle = !closeWhenFinished;
         bool selected = SelectedProfile is not null;
         ProfileActions.IsEnabled = idle && selected;
         SaveProfileActions.IsEnabled = idle;
@@ -67,7 +67,7 @@ public sealed partial class MainPage
         UpdateProfileButton.IsEnabled = selected;
         SetStartupButton.IsEnabled = selected;
         ClearStartupButton.IsEnabled = startupProfileId is not null || startupSettingUnreadable;
-        RunProfileButton.IsEnabled = SelectedProfile?.Routine is ProfileRoutine routine && routine != ProfileRoutine.LoadOnly;
+        RunProfileButton.IsEnabled = SelectedProfile is { } profile && CanRunProfile(profile);
         SavedProfiles.IsEnabled = idle;
         ProfileName.IsEnabled = idle;
         ProfileRoutineInput.IsEnabled = idle;
@@ -119,7 +119,7 @@ public sealed partial class MainPage
             if (RgbOptions() is not { Zone: { } header } lighting)
                 throw new InvalidDataException("Enter a valid hex colour in Lighting before saving.");
             var profile = profileStore.Save(new(DesktopProfile.FormatVersion, id, ProfileName.Text, curve.Points.ToArray(),
-                header, lighting.ColourText, (ProfileDisplaySource)DisplaySourceIndex, (ProfileRoutine)ProfileRoutineInput.SelectedIndex));
+                header, lighting.ColourText, SelectedDisplaySource, (ProfileRoutine)ProfileRoutineInput.SelectedIndex));
             ErrorBar.IsOpen = false;
             OperationText.Text = $"Saved {profile.Name}";
             RefreshProfiles(id);
@@ -145,7 +145,7 @@ public sealed partial class MainPage
             ApplyLightingSettings();
         displayPreference = profile.DisplaySource;
         if (DisplayView is not null)
-            DisplaySource.SelectedIndex = (int)displayPreference;
+            DisplaySource.SelectedIndex = displayPreference == ProfileDisplaySource.PawnIo ? 1 : 0;
         if (ProfilesView is not null)
         {
             ProfileName.Text = profile.Name;
@@ -184,8 +184,13 @@ public sealed partial class MainPage
 
     private async Task RunProfile(DesktopProfile profile)
     {
-        if (activeOperation is not null)
+        if (closeWhenFinished)
             return;
+        if (!CanRunProfile(profile))
+        {
+            ShowError("Profile routine unavailable", "Check the hardware view for administrator requirements or stop the active operation.");
+            return;
+        }
         LoadProfileSettings(profile);
         switch (profile.Routine)
         {
@@ -208,8 +213,20 @@ public sealed partial class MainPage
         }
     }
 
-    private void SelectPage(string tag) =>
+    private bool CanRunProfile(DesktopProfile profile) => profile.Routine switch
+    {
+        ProfileRoutine.Monitor => !closeWhenFinished,
+        ProfileRoutine.Lighting => CanStart(HardwareArea.Lighting),
+        ProfileRoutine.FanCurve => HasMotherboardAccess && CanStart(HardwareArea.Cooling),
+        ProfileRoutine.Display => CanStartDisplay(profile.DisplaySource),
+        _ => false
+    };
+
+    private void SelectPage(string tag)
+    {
+        EnsureView(tag);
         Navigation.SelectedItem = Navigation.MenuItems.OfType<NavigationViewItem>().First(item => item.Tag as string == tag);
+    }
 
     private void SetStartupClicked(object sender, RoutedEventArgs args)
     {

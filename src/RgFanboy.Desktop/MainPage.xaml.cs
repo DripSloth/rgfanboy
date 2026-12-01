@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Net.Sockets;
 using System.Security.Principal;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -8,7 +7,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using RgFanboy.Discovery;
-using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.System;
 
@@ -17,6 +15,7 @@ namespace RgFanboy_Desktop;
 public sealed partial class MainPage : Page
 {
     private readonly bool elevated;
+    private bool pawnIoInstalled;
     private readonly DesktopMonitor monitor;
     private readonly object gpuGate = new();
     private const int HistoryLimit = 60;
@@ -28,16 +27,17 @@ public sealed partial class MainPage : Page
     private int monitorRefreshPending;
     private volatile bool renderMonitor = true;
     private bool windowVisible = true;
-    private CancellationTokenSource? activeOperation;
+    private enum HardwareArea { Cooling, CoolingRead, Lighting, Display, Elevation }
+    private sealed record HardwareOperation(CancellationTokenSource Cancellation, string? StopMessage);
+    private readonly Dictionary<HardwareArea, HardwareOperation> operations = [];
     private CancellationTokenSource? monitorCancellation;
     private bool liveMonitoring;
     private FanCurve? previewCurve;
-    private OpenRgbDevice? rgbDevice;
+    private bool lightingAvailable;
     private AmdGpuSensors? gpu;
     private Exception? gpuStartupError;
     private WindowId ownerId;
     private bool closeWhenFinished;
-    private string? stoppingMessage;
     private bool replacingCurve;
     private int metricColumns = 3;
     private string lightingHeader = "JAF";
@@ -47,6 +47,7 @@ public sealed partial class MainPage : Page
     internal event Action? ReadyToClose;
     internal event Action? HideToTrayRequested;
     internal bool IsElevated => elevated;
+    private bool HasMotherboardAccess => elevated && pawnIoInstalled;
 
     public MainPage()
     {
@@ -55,7 +56,7 @@ public sealed partial class MainPage : Page
         elevated = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         monitor = new(elevated);
         Navigation.SelectedItem = MonitorNav;
-        UpdateControls();
+        RefreshDriverStatus();
 
         try
         {
@@ -84,15 +85,32 @@ public sealed partial class MainPage : Page
 
     private void HideToTrayClicked(object sender, RoutedEventArgs args) => HideToTrayRequested?.Invoke();
 
-    internal void ReleaseGpu()
+    internal void RefreshDriverStatus()
+    {
+        pawnIoInstalled = MotherboardFans.PawnIoInstalled;
+        UpdateControls();
+    }
+
+    internal void ReleaseHardware()
     {
         try
         {
-            gpu?.Dispose();
+            monitor.Dispose();
         }
         catch (InvalidOperationException error)
         {
             Trace.WriteLine(error.Message);
+        }
+        finally
+        {
+            try
+            {
+                gpu?.Dispose();
+            }
+            catch (InvalidOperationException error)
+            {
+                Trace.WriteLine(error.Message);
+            }
         }
     }
 
@@ -120,21 +138,22 @@ public sealed partial class MainPage : Page
 
     internal bool RequestClose()
     {
-        if (activeOperation is null && monitorCancellation is null)
+        if (operations.Count == 0 && monitorCancellation is null)
             return true;
 
         closeWhenFinished = true;
         monitorCancellation?.Cancel();
         if (CanStop)
             RequestStop();
-        else if (activeOperation?.IsCancellationRequested == false)
+        else if (operations.Count != 0)
             OperationText.Text = "Finishing the current request…";
+        UpdateControls();
         return false;
     }
 
     private void FinishClose()
     {
-        if (closeWhenFinished && activeOperation is null && monitorCancellation is null)
+        if (closeWhenFinished && operations.Count == 0 && monitorCancellation is null)
         {
             closeWhenFinished = false;
             ReadyToClose?.Invoke();
@@ -171,9 +190,6 @@ public sealed partial class MainPage : Page
         {
             case "cooling" when CoolingView is null:
                 FindName(nameof(CoolingView));
-                ElevationNotice.IsOpen = !elevated;
-                CoolingTools.Visibility = elevated ? Visibility.Visible : Visibility.Collapsed;
-                FanReadings.Visibility = elevated ? Visibility.Visible : Visibility.Collapsed;
                 if (previewCurve is FanCurve curve)
                     LoadCurve(curve);
                 break;
@@ -183,7 +199,7 @@ public sealed partial class MainPage : Page
                 break;
             case "display" when DisplayView is null:
                 FindName(nameof(DisplayView));
-                DisplaySource.SelectedIndex = (int)displayPreference;
+                DisplaySource.SelectedIndex = displayPreference == ProfileDisplaySource.PawnIo ? 1 : 0;
                 UpdateDisplaySourceInfo();
                 break;
             case "profiles" when ProfilesView is null:
@@ -201,40 +217,39 @@ public sealed partial class MainPage : Page
     private async void HomeFeatureClicked(object sender, RoutedEventArgs args)
     {
         var tag = (string)((AppBarButton)sender).Tag;
-        EnsureView(tag);
         SelectPage(tag);
-        if (tag == "lighting" && rgbDevice is null && activeOperation is null)
+        if (tag == "lighting" && !lightingAvailable)
             await ReadRgb();
         else if (tag == "display")
             await StartDisplay();
     }
 
-    private async Task RunOperation(string name, Action<CancellationToken> work, string completed,
-        string? stopMessage = null, bool useBoard = false, Action<Exception>? reportError = null)
+    private bool CanStart(HardwareArea area) => !closeWhenFinished && !operations.ContainsKey(area);
+
+    private bool CanStartDisplay(ProfileDisplaySource source) =>
+        (source == ProfileDisplaySource.Gpu || HasMotherboardAccess) && CanStart(HardwareArea.Display);
+
+    private async Task<bool> RunOperation(HardwareArea area, string name, Action<CancellationToken> work, string completed,
+        string? stopMessage = null, Action<Exception>? reportError = null)
     {
-        if (activeOperation is not null || closeWhenFinished)
-            return;
+        if (!CanStart(area))
+            return false;
 
         using var cancellation = new CancellationTokenSource();
-        activeOperation = cancellation;
-        stoppingMessage = stopMessage;
+        operations.Add(area, new(cancellation, stopMessage));
         ErrorBar.IsOpen = false;
         OperationText.Text = name;
         UpdateControls();
         try
         {
-            await Task.Run(() =>
-            {
-                if (useBoard)
-                    monitor.UseBoard(() => work(cancellation.Token));
-                else
-                    work(cancellation.Token);
-            });
+            await Task.Run(() => work(cancellation.Token));
             OperationText.Text = cancellation.IsCancellationRequested ? "Hardware operation stopped" : completed;
+            return true;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             OperationText.Text = "Hardware operation stopped";
+            return true;
         }
         catch (Exception error)
         {
@@ -242,8 +257,6 @@ public sealed partial class MainPage : Page
             OperationText.Text = "Operation ended";
             var message = error switch
             {
-                FileNotFoundException when stopMessage == "Stopping display updates…" =>
-                    "Start HWiNFO Sensors and enable Shared Memory Support.",
                 DllNotFoundException => "A required Windows hardware provider is unavailable.",
                 _ => error.Message
             };
@@ -251,11 +264,11 @@ public sealed partial class MainPage : Page
                 reportError(error);
             else
                 ShowError(name, message);
+            return false;
         }
         finally
         {
-            activeOperation = null;
-            stoppingMessage = null;
+            operations.Remove(area);
             UpdateControls();
             FinishClose();
         }
@@ -270,68 +283,113 @@ public sealed partial class MainPage : Page
 
     private void Post(Action update) => DispatcherQueue.TryEnqueue(() => update());
 
-    private void StopClicked(object sender, RoutedEventArgs args) => RequestStop();
+    private void StopCoolingClicked(object sender, RoutedEventArgs args) => Stop(HardwareArea.Cooling);
+    private void StopDisplayClicked(object sender, RoutedEventArgs args) => Stop(HardwareArea.Display);
 
-    internal bool CanStop => activeOperation?.IsCancellationRequested == false && stoppingMessage is not null;
+    private bool CanStopArea(HardwareArea area) =>
+        operations.TryGetValue(area, out var operation) && CanStopOperation(operation);
+
+    private static bool CanStopOperation(HardwareOperation operation) =>
+        operation.StopMessage is not null && !operation.Cancellation.IsCancellationRequested;
+
+    internal bool CanStop => operations.Values.Any(CanStopOperation);
 
     internal void RequestStop()
     {
-        if (!CanStop)
+        Stop(HardwareArea.Display);
+        Stop(HardwareArea.Cooling);
+    }
+
+    private void Stop(HardwareArea area)
+    {
+        if (!operations.TryGetValue(area, out var operation) || !CanStopOperation(operation))
             return;
-        OperationText.Text = stoppingMessage;
-        activeOperation!.Cancel();
+        OperationText.Text = operation.StopMessage;
+        operation.Cancellation.Cancel();
         UpdateControls();
     }
 
     private void UpdateControls()
     {
-        bool ready = activeOperation is null;
-        ReadNowButton.IsEnabled = monitorCancellation is null;
-        StartMonitorButton.IsEnabled = monitorCancellation is null ||
-            (liveMonitoring && !monitorCancellation.IsCancellationRequested);
+        ReadNowButton.IsEnabled = monitorCancellation is null && !closeWhenFinished;
+        StartMonitorButton.IsEnabled = !closeWhenFinished && (monitorCancellation is null ||
+            (liveMonitoring && !monitorCancellation.IsCancellationRequested));
         StartMonitorButton.Label = liveMonitoring ? "Pause monitoring" : "Resume monitoring";
         string state = liveMonitoring
             ? monitorCancellation!.IsCancellationRequested ? "Monitoring pausing…" : "Monitoring live"
             : "Monitoring paused";
         MonitorState.Text = state;
-        HomeLighting.Label = rgbDevice is null ? "Connect lighting" : "Lighting controls";
-        HomeDisplay.IsEnabled = ready && DisplaySourceIndex >= 0 && (DisplaySourceIndex != 2 || elevated);
+        HomeDisplay.IsEnabled = CanStartDisplay(SelectedDisplaySource);
+        UpdateAccessNotice(HomeAccessNotice, HomeAccessButton);
         if (BoostButton is not null)
         {
-            ReadFansButton.IsEnabled = ready && elevated;
-            BoostButton.IsEnabled = ready && elevated;
-            DutyInput.IsEnabled = ready && elevated;
-            SecondsInput.IsEnabled = ready && elevated;
-            ElevateButton.IsEnabled = ready;
-            CurveTools.IsEnabled = ready;
-            StartCurveButton.IsEnabled = ready && elevated && previewCurve is not null;
+            bool idle = CanStart(HardwareArea.Cooling);
+            bool canAccessBoard = HasMotherboardAccess && idle;
+            UpdateAccessNotice(ElevationNotice, ElevateButton);
+            CoolingTools.Visibility = HasMotherboardAccess ? Visibility.Visible : Visibility.Collapsed;
+            FanReadings.Visibility = CoolingTools.Visibility;
+            ReadFansButton.IsEnabled = HasMotherboardAccess && CanStart(HardwareArea.CoolingRead);
+            BoostButton.IsEnabled = canAccessBoard;
+            DutyInput.IsEnabled = canAccessBoard;
+            SecondsInput.IsEnabled = canAccessBoard;
+            CurveTools.IsEnabled = idle;
+            StartCurveButton.IsEnabled = canAccessBoard && previewCurve is not null;
             foreach (var row in curveRows)
             {
-                row.Temperature.IsEnabled = ready;
-                row.Duty.IsEnabled = ready;
-                row.Remove.IsEnabled = ready && curveRows.Count > 2;
+                row.Temperature.IsEnabled = idle;
+                row.Duty.IsEnabled = idle;
+                row.Remove.IsEnabled = idle && curveRows.Count > 2;
             }
             AddPointButton.IsEnabled = curveRows.Count < 16;
         }
-        if (SetRgbButton is not null)
+        if (TurnOffRgbButton is not null)
         {
-            ReadRgbButton.IsEnabled = ready;
-            SetRgbButton.IsEnabled = ready && rgbDevice is { DirectMode: true } device &&
-                RgbOptions() is { Zone: { } zone } &&
-                device.Zones.Count(entry => entry.Name == zone) == 1 &&
-                device.Zones.Any(entry => entry.Name == zone && entry.Index == Array.IndexOf(OpenRgbDevice.HeaderNames, zone) &&
-                    entry.Colours.Length > 0);
+            bool idle = CanStart(HardwareArea.Lighting);
+            ReadRgbButton.IsEnabled = idle;
+            ZonePicker.IsEnabled = idle;
+            HexColour.IsEnabled = idle;
+            SetRgbButton.IsEnabled = idle && lightingAvailable && RgbOptions() is not null;
+            TurnOffRgbButton.IsEnabled = idle && lightingAvailable && SelectedZone is not null;
         }
-        if (StartDisplayButton is not null)
+        if (DisplayAccessButton is not null)
         {
-            DisplaySource.IsEnabled = ready;
-            ReadDisplayButton.IsEnabled = ready;
-            StartDisplayButton.IsEnabled = ready && DisplaySourceIndex >= 0 &&
-                (DisplaySourceIndex != 2 || elevated);
+            DisplaySource.IsEnabled = CanStart(HardwareArea.Display);
+            ReadDisplayButton.IsEnabled = CanStart(HardwareArea.Display);
+            StartDisplayButton.IsEnabled = CanStartDisplay(SelectedDisplaySource);
+            DisplayAccessButton.Visibility = SelectedDisplaySource == ProfileDisplaySource.PawnIo && !HasMotherboardAccess
+                ? Visibility.Visible : Visibility.Collapsed;
+            DisplayAccessButton.Content = AccessAction;
+            DisplayAccessButton.IsEnabled = CanStart(HardwareArea.Elevation);
+            UpdateDisplaySourceInfo();
         }
-        StopButton.IsEnabled = CanStop;
-        StopButton.Visibility = stoppingMessage is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateStopButton(StopCoolingButton, HardwareArea.Cooling);
+        UpdateStopButton(StopDisplayButton, HardwareArea.Display);
+        if (operations.GetValueOrDefault(HardwareArea.Cooling) is
+            { StopMessage: string stoppingFans, Cancellation.IsCancellationRequested: true })
+            OperationText.Text = stoppingFans;
         UpdateProfileControls();
+    }
+
+    private string AccessAction => pawnIoInstalled ? "Restart as administrator" : "Get signed PawnIO";
+
+    private void UpdateAccessNotice(InfoBar notice, Button button)
+    {
+        notice.IsOpen = !HasMotherboardAccess;
+        if (!notice.IsOpen)
+            return;
+        notice.Title = pawnIoInstalled ? "Full motherboard access" : "One-time driver setup";
+        notice.Message = pawnIoInstalled
+            ? "Restart RgFanboy as administrator to unlock fan control, CPU temperature and CPU display mode."
+            : "Install the official signed PawnIO driver to unlock fan control and direct CPU readings.";
+        button.Content = AccessAction;
+        button.IsEnabled = CanStart(HardwareArea.Elevation);
+    }
+
+    private void UpdateStopButton(Button button, HardwareArea area)
+    {
+        button.IsEnabled = CanStopArea(area);
+        button.Visibility = operations.GetValueOrDefault(area)?.StopMessage is null
+            ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void ReadNowClicked(object sender, RoutedEventArgs args) => await ReadMonitor(live: false);
@@ -502,8 +560,17 @@ public sealed partial class MainPage : Page
 
     private async void ElevateClicked(object sender, RoutedEventArgs args)
     {
+        if (!pawnIoInstalled)
+        {
+            if (!await Launcher.LaunchUriAsync(new Uri("https://pawnio.eu/")))
+                ShowError("PawnIO setup", "Open pawnio.eu to get the official signed driver.");
+            return;
+        }
+        if (elevated)
+            return;
+
         string executable = Path.Combine(AppContext.BaseDirectory, "RgFanboy.Desktop.exe");
-        await RunOperation("Opening administrator window", _ =>
+        bool launched = await RunOperation(HardwareArea.Elevation, "Restarting with motherboard access", _ =>
         {
             try
             {
@@ -518,16 +585,17 @@ public sealed partial class MainPage : Page
                 throw new InvalidOperationException("Windows elevation was cancelled.");
             }
         }, "Administrator window opened");
+        if (launched && RequestClose())
+            ReadyToClose?.Invoke();
     }
 
     private async void ReadFansClicked(object sender, RoutedEventArgs args)
     {
-        await RunOperation("Reading EZ-Connect duty and RPM", _ =>
+        await RunOperation(HardwareArea.CoolingRead, "Reading EZ-Connect duty and RPM", _ =>
         {
-            using var board = MotherboardFans.Open();
-            string measurement = board.OpenEzConnect().Read().ToString();
+            string measurement = monitor.OpenBoard().OpenEzConnect().Read().ToString();
             Post(() => FanReadings.Text = $"EZ-Connect · {measurement}");
-        }, "Fan readings refreshed", useBoard: true);
+        }, "Fan readings refreshed");
     }
 
     private async void BoostClicked(object sender, RoutedEventArgs args)
@@ -541,30 +609,30 @@ public sealed partial class MainPage : Page
         int duty = (int)DutyInput.Value;
         int seconds = (int)SecondsInput.Value;
         var results = new List<string>();
-        await RunOperation("Holding fan boost", token =>
+        await RunOperation(HardwareArea.Cooling, "Holding fan boost", token =>
             FanCommands.Execute(null, duty, seconds, null, text =>
             {
                 results.Add(text);
                 string output = string.Join(Environment.NewLine, results);
                 Post(() => FanReadings.Text = output);
-            }, token),
-            "Boost complete · BIOS duty restored", "Stopping boost · restoring BIOS control", useBoard: true);
+            }, token, monitor.OpenBoard),
+            "Boost complete · BIOS duty restored", "Stopping boost · restoring BIOS control");
     }
 
     private async void StartCurveClicked(object sender, RoutedEventArgs args) => await StartCurve();
 
     private async Task StartCurve()
     {
-        if (!elevated)
+        if (!HasMotherboardAccess)
         {
             ShowError("Administrator access required", "Open the administrator window to run the case fan curve.");
             return;
         }
         if (previewCurve is not FanCurve curve)
             return;
-        await RunOperation("Running fan curve", token =>
-            FanCommands.Execute(curve, null, 0, null, text => Post(() => FanReadings.Text = text), token),
-            "Curve session ended", "Stopping curve · restoring BIOS control", useBoard: true);
+        await RunOperation(HardwareArea.Cooling, "Running fan curve", token =>
+            FanCommands.Execute(curve, null, 0, null, text => Post(() => FanReadings.Text = text), token, monitor.OpenBoard),
+            "Curve session ended", "Stopping curve · restoring BIOS control");
     }
 
     private async void OpenCurveClicked(object sender, RoutedEventArgs args)
@@ -745,7 +813,6 @@ public sealed partial class MainPage : Page
     {
         if (SetRgbButton is null)
             return;
-        ShowZone();
         UpdateColourPreview();
     }
 
@@ -758,91 +825,66 @@ public sealed partial class MainPage : Page
         UpdateControls();
     }
 
-    private void ShowZone()
-    {
-        if (rgbDevice is null)
-            return;
-        var configured = rgbDevice.Zones.FirstOrDefault(zone => zone.Name == SelectedZone);
-        RgbStatus.Text = configured is null
-            ? "The selected header is unavailable in OpenRGB."
-            : configured.Colours.Length == 0
-                ? $"{configured.Name} has no configured LEDs. Set its size in OpenRGB and reconnect."
-                : $"{configured.Name} · {configured.Colours.Length} configured LEDs · {(rgbDevice.DirectMode ? "Direct mode" : "Select Direct mode in OpenRGB and reconnect")}";
-    }
-
-    private void CopyOpenRgbCommand(object sender, RoutedEventArgs args)
-    {
-        var data = new DataPackage();
-        data.SetText(@".\OpenRGB.exe --gui --server --server-host 127.0.0.1 --server-port 6742 --noautoconnect");
-        Clipboard.SetContent(data);
-        RgbSetupStatus.Text = "Copied. Run the command from your OpenRGB folder in PowerShell.";
-    }
-
-    private async void DownloadOpenRgb(object sender, RoutedEventArgs args)
-    {
-        if (!await Launcher.LaunchUriAsync(new Uri("https://openrgb.org/releases.html")))
-            RgbSetupStatus.Text = "Open openrgb.org/releases.html in your browser.";
-    }
-
     private void ReportRgbError(Exception error)
     {
-        rgbDevice = null;
+        lightingAvailable = false;
+        OperationText.Text = "Lighting needs attention";
         RgbStatus.Text = "";
+        RgbConnection.Title = "MSI lighting unavailable";
+        RgbConnection.Message = error.Message;
         RgbConnection.IsOpen = true;
-        if (error is SocketException or OperationCanceledException)
-        {
-            RgbConnection.Severity = InfoBarSeverity.Warning;
-            RgbConnection.Title = "OpenRGB SDK server unavailable";
-            RgbConnection.Message = "Start the SDK server, then select Retry connection.";
-            RgbSetup.IsExpanded = true;
-        }
-        else
-        {
-            RgbConnection.Severity = InfoBarSeverity.Error;
-            RgbConnection.Title = "OpenRGB could not complete the request";
-            RgbConnection.Message = error.Message;
-        }
-        ReadRgbButton.Content = "Retry connection";
     }
 
     private async void ReadRgbClicked(object sender, RoutedEventArgs args) => await ReadRgb();
 
     private async Task ReadRgb()
     {
-        if (activeOperation is not null)
+        if (!CanStart(HardwareArea.Lighting))
             return;
-        rgbDevice = null;
+        lightingAvailable = false;
         RgbConnection.IsOpen = false;
-        RgbStatus.Text = "Connecting to OpenRGB…";
-        OpenRgbDevice? detected = null;
-        await RunOperation("Reading OpenRGB", _ =>
-        {
-            using var sdk = OpenRgbClient.Connect();
-            detected = sdk.FindMotherboard();
-        }, "OpenRGB controller connected", reportError: ReportRgbError);
+        RgbStatus.Text = "Checking the MSI lighting controller…";
+        HidCollection? detected = null;
+        await RunOperation(HardwareArea.Lighting, "Checking motherboard lighting", _ => detected = WindowsMsiLighting.Inspect(),
+            "MSI lighting controller ready", reportError: ReportRgbError);
         if (detected is null)
             return;
 
-        rgbDevice = detected;
-        ReadRgbButton.Content = "Reconnect";
-        ShowZone();
+        lightingAvailable = true;
+        RgbStatus.Text = $"MSI Mystic Light · USB HID · revision {detected.Version:X4}";
         UpdateControls();
     }
 
     private async void SetRgbClicked(object sender, RoutedEventArgs args) => await ApplyColour();
 
+    private async void TurnOffRgbClicked(object sender, RoutedEventArgs args)
+    {
+        if (SelectedZone is string zone)
+            await ApplyColour(new RgbCommandOptions(zone, 0));
+    }
+
     private async Task ApplyColour()
     {
-        if (RgbOptions() is not { Zone: { } zone } options)
+        if (RgbOptions() is { } options)
+            await ApplyColour(options);
+    }
+
+    private async Task ApplyColour(RgbCommandOptions options)
+    {
+        if (options.Zone is not string zone || !CanStart(HardwareArea.Lighting))
             return;
-        await RunOperation("Applying header colour", _ =>
+        RgbConnection.IsOpen = false;
+        string result = options.Colour == 0 ? $"{zone} turned off" : $"{zone} set to {options.ColourText}";
+        bool applied = await RunOperation(HardwareArea.Lighting, "Updating motherboard lighting",
+            _ => WindowsMsiLighting.SetColour(zone, options.Colour), result, reportError: ReportRgbError);
+        if (applied)
         {
-            using var sdk = OpenRgbClient.Connect();
-            var board = sdk.FindMotherboard();
-            var target = board.GetWritableZone(zone);
-            sdk.SetColour(board, target, options.Colour);
-            Post(() => RgbStatus.Text = $"{zone} · {target.Colours.Length} LEDs · OpenRGB confirmed {options.ColourText}");
-        }, "Colour applied", reportError: ReportRgbError);
+            lightingAvailable = true;
+            if (options.Colour == 0 && SelectedZone == zone)
+                HexColour.Text = "000000";
+            RgbStatus.Text = result;
+            UpdateControls();
+        }
     }
 
     private void DisplaySourceChanged(object sender, SelectionChangedEventArgs args)
@@ -854,16 +896,17 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private int DisplaySourceIndex => DisplaySource?.SelectedIndex ?? (int)displayPreference;
+    private ProfileDisplaySource SelectedDisplaySource => DisplaySource is null ? displayPreference :
+        DisplaySource.SelectedIndex == 1 ? ProfileDisplaySource.PawnIo : ProfileDisplaySource.Gpu;
 
     private void UpdateDisplaySourceInfo()
     {
-        DisplaySourceInfo.Text = DisplaySourceIndex switch
+        DisplaySourceInfo.Text = SelectedDisplaySource switch
         {
-            0 => "Uses Radeon edge temperature and GPU fan RPM from the AMD driver. The load bar and clock show CPU activity.",
-            1 => "Uses CPU package temperature and CPU fan RPM. Run HWiNFO Sensors with Shared Memory Support enabled.",
-            2 when !elevated => "Reads the motherboard directly. Open RgFanboy as administrator from Cooling to use the signed PawnIO driver.",
-            2 => "Reads CPU package temperature and CPU fan RPM directly through the signed PawnIO driver.",
+            ProfileDisplaySource.Gpu => "Uses Radeon edge temperature and GPU fan RPM. The load bar and clock show CPU activity.",
+            ProfileDisplaySource.PawnIo when !pawnIoInstalled => "Install the signed PawnIO driver for CPU package temperature and CPU fan RPM.",
+            ProfileDisplaySource.PawnIo when !elevated => "Restart as administrator to show CPU package temperature and CPU fan RPM.",
+            ProfileDisplaySource.PawnIo => "Reads CPU package temperature and CPU fan RPM directly from the motherboard.",
             _ => "Choose which temperature and fan speed to send."
         };
     }
@@ -871,13 +914,13 @@ public sealed partial class MainPage : Page
     private async void ReadDisplayClicked(object sender, RoutedEventArgs args)
     {
         DisplayStatus.Text = "Checking the USB display…";
-        await RunOperation("Checking Cooler Master display", _ =>
+        bool checkedDisplay = await RunOperation(HardwareArea.Display, "Checking Cooler Master display", _ =>
         {
             var info = WindowsAioDisplay.Inspect();
             Post(() => DisplayStatus.Text = $"2516:0234 · device version {info.Version:X4} · {info.OutputLength}-byte output report"
                 + (info.SupportsWrites ? " · supported" : " · writes unavailable"));
         }, "USB display checked");
-        if (ErrorBar.IsOpen)
+        if (!checkedDisplay)
             DisplayStatus.Text = "USB display unavailable";
     }
 
@@ -885,23 +928,19 @@ public sealed partial class MainPage : Page
 
     private async Task StartDisplay()
     {
-        int source = DisplaySourceIndex;
-        if (source is < 0 or > 2 || activeOperation is not null)
+        var source = SelectedDisplaySource;
+        if (!CanStartDisplay(source))
             return;
-        if (source == 2 && !elevated)
-        {
-            ShowError("Administrator access required", "Open the administrator window to send direct CPU telemetry.");
-            return;
-        }
-        await RunOperation("Sending display telemetry", token =>
-            DisplayCommands.Stream(new(false, source == 0, source == 1, null),
+        bool useGpu = source == ProfileDisplaySource.Gpu;
+        bool streamed = await RunOperation(HardwareArea.Display, "Sending display telemetry", token =>
+            DisplayCommands.Stream(new(false, useGpu, false, null),
                 () => Post(() => DisplayStatus.Text = "Sending a frame about every two seconds"),
                 frame => Post(() =>
                 {
                     DisplayTemp.Text = $"{frame.Celsius} °C";
                     DisplayData.Text = DisplayCommands.FormatFrame(frame);
-                }), token, source == 0 ? OpenGpu() : null),
-            "Display telemetry stopped", "Stopping display updates…", useBoard: source == 2);
-        DisplayStatus.Text = ErrorBar.IsOpen ? "Telemetry ended on error" : "Idle · the screen blanks after updates stop.";
+                }), token, useGpu ? OpenGpu() : null, monitor.OpenBoard),
+            "Display telemetry stopped", "Stopping display updates…");
+        DisplayStatus.Text = streamed ? "Idle · the screen blanks after updates stop." : "Telemetry ended on error";
     }
 }

@@ -1,95 +1,43 @@
-using System.Text;
 using RgFanboy.Discovery;
 
 internal static class RgbTests
 {
     internal static void Run()
     {
-        var options = RgbCommandOptions.Parse(["rgb", "set", "jaf", "#1234AB"]);
-        Check(options == new RgbCommandOptions("JAF", 0xAB3412), "RGB input uses OpenRGB channel order");
+        Check(RgbCommandOptions.Parse(["rgb", "set", "jaf", "#1234AB"]) ==
+            new RgbCommandOptions("JAF", 0xAB3412), "parse and normalise RGB input");
         Check(RgbCommandOptions.Parse(["rgb", "set", "JAF", "12345"]) is null, "reject short colours");
         Check(RgbCommandOptions.Parse(["rgb", "set", "JAF", "12 456"]) is null, "reject malformed colours");
-        Check(RgbCommandOptions.Parse(["rgb", "set", "all", "FFFFFF"]) is null, "require a single supported header");
+        Check(RgbCommandOptions.Parse(["rgb", "set", "all", "FFFFFF"]) is null, "require a single header");
         Check(RgbCommandOptions.Parse(["rgb", "list"]) == new RgbCommandOptions(null, 0), "list options");
 
-        var board = OpenRgbDevice.Parse(7, DeviceData())!;
-        Check(board.Id == 7 && board.DirectMode, "match the Mystic Light controller and Direct mode");
-        Check(board.Zones.Select(zone => zone.Name).SequenceEqual(new[] { "JAF", "JARGB 1" }), "parse zone names");
-        Check(board.GetWritableZone("JAF").Colours.SequenceEqual(new uint[] { 0x030201, 0xACA9A0 }), "parse configured colours");
-        Reject<InvalidOperationException>(() => board.GetWritableZone("JARGB 1"));
-        Check(OpenRgbDevice.Parse(8, DeviceData("VID_2516&PID_0234")) is null, "ignore the cooler's USB controller");
-        Reject<InvalidOperationException>(() => OpenRgbDevice.Parse(7, DeviceData(direct: false))!.GetWritableZone("JAF"));
-        Reject<InvalidOperationException>(() => OpenRgbDevice.Parse(7, DeviceData(renamed: true))!.GetWritableZone("JAF"));
-        var misplaced = board with { Zones = [board.Zones[0] with { Index = 1 }] };
-        Reject<InvalidOperationException>(() => misplaced.GetWritableZone("JAF"));
-        Reject<InvalidDataException>(() => OpenRgbDevice.Parse(7, DeviceData()[..^1]));
-        Reject<InvalidDataException>(() => OpenRgbDevice.Parse(7, DeviceData(reportedColours: 1)));
+        byte[] before = new byte[761];
+        Array.Fill(before, (byte)0xC7);
+        before[0] = 0x50;
+        before[289] = 1;
 
-        byte[] command = OpenRgbClient.ZoneUpdate(3, new uint[] { 0xAB3412, 0xAB3412 });
-        Check(command.SequenceEqual(new byte[] { 18, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0x12, 0x34, 0xAB, 0, 0x12, 0x34, 0xAB, 0 }), "encode a zone-only update");
-        Console.WriteLine("16 RGB integration checks passed.");
-    }
-
-    private static byte[] DeviceData(string hid = "VID_0DB0&PID_0076", bool direct = true, bool renamed = false, ushort reportedColours = 2)
-    {
-        using var bytes = new MemoryStream();
-        using var data = new BinaryWriter(bytes, Encoding.UTF8);
-        data.Write(0);
-        data.Write(0);
-        WriteString("MSI MYSTIC LIGHT");
-        WriteString("MSI");
-        WriteString("MSI Mystic Light Device (761-byte)");
-        WriteString("test firmware");
-        WriteString("");
-        WriteString("HID: HID#" + hid + "#example");
-        data.Write((ushort)1);
-        data.Write(0);
-        WriteString(direct ? "Direct" : "Static");
-        data.Write(32);
-        for (int i = 0; i < 9; i++)
-            data.Write(0);
-        data.Write(1);
-        data.Write((ushort)0);
-        data.Write((ushort)2);
-        WriteZone(renamed ? "Case" : "JAF", 2);
-        WriteZone("JARGB 1", 0);
-        data.Write((ushort)2);
-        WriteString("JAF, LED 1");
-        WriteString("JAF, LED 2");
-        data.Write(reportedColours);
-        data.Write(0x030201u);
-        if (reportedColours == 2)
-            data.Write(0xACA9A0u);
-        data.Write((ushort)0);
-        data.Write(0);
-        WriteString("");
-        data.Write(0);
-        bytes.Position = 0;
-        data.Write((int)bytes.Length);
-        return bytes.ToArray();
-
-        void WriteString(string value)
+        foreach (var (name, offset) in new[] { ("JARGB 1", 1), ("JARGB 2", 17), ("JARGB 3", 33), ("JAF", 49) })
         {
-            byte[] raw = Encoding.UTF8.GetBytes(value);
-            data.Write((ushort)(raw.Length + 1));
-            data.Write(raw);
-            data.Write((byte)0);
+            byte[] after = MsiLightingReport.WithColour(before, name, 0xAB3412);
+            Check(after.AsSpan(offset, 4).SequenceEqual(new byte[] { 2, 0x12, 0x34, 0xAB }), $"{name} solid RGB record");
+            Check(after.AsSpan(0, offset).SequenceEqual(before.AsSpan(0, offset)) &&
+                after.AsSpan(offset + 16, 289 - (offset + 16)).SequenceEqual(before.AsSpan(offset + 16, 289 - (offset + 16))),
+                $"{name} preserves every other record");
+            Check(after[offset + 13] == 0xC4 && after[offset + 14] == 0x77 && after[offset + 15] == 0xC7,
+                $"{name} uses one colour at full brightness and clears Select All");
+            Check(after.AsSpan(289).IndexOfAnyExcept((byte)0) == -1, $"{name} clears the store flag and zero-pads the HID buffer");
+            Check(MsiLightingReport.HasColour(after, name, 0xAB3412), $"{name} matches readback");
+            Check(!MsiLightingReport.HasColour(after, name, 0xAB3411), $"{name} rejects incorrect readback");
         }
 
-        void WriteZone(string name, int count)
-        {
-            WriteString(name);
-            data.Write(1);
-            data.Write(0);
-            data.Write(240);
-            data.Write(count);
-            data.Write((ushort)0);
-            data.Write((ushort)0);
-            data.Write(62u);
-            data.Write(-1);
-            data.Write((ushort)0);
-            WriteString("");
-        }
+        var off = MsiLightingReport.WithColour(before, "JAF", 0);
+        Check(off[49] == 0 && MsiLightingReport.HasColour(off, "JAF", 0), "black turns the selected zone off");
+        Check(before[49] == 0xC7 && before[289] == 1, "encoding doesn't mutate original configuration");
+        Reject<ArgumentException>(() => MsiLightingReport.WithColour(before, "unknown", 0));
+        Reject<InvalidDataException>(() => MsiLightingReport.WithColour(before[..289], "JAF", 0));
+        Reject<InvalidDataException>(() => MsiLightingReport.WithColour(new byte[761], "JAF", 0));
+
+        Console.WriteLine("34 RGB integration checks passed.");
     }
 
     private static void Check(bool condition, string description)

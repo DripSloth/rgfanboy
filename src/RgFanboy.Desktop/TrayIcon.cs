@@ -103,7 +103,7 @@ internal sealed class TrayIcon : IDisposable
         try
         {
             AppendMenuW(menu, 0, OpenCommand, "&Show RgFanboy");
-            AppendMenuW(menu, canStop() ? 0u : 1u, StopCommand, "S&top active operation");
+            AppendMenuW(menu, canStop() ? 0u : 1u, StopCommand, "S&top hardware operations");
             AppendMenuW(menu, 0x0800, 0, null);
             AppendMenuW(menu, 0, ExitCommand, "&Exit");
             SetForegroundWindow(window);

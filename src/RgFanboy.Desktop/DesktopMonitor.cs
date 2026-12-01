@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using RgFanboy.Discovery;
 
 namespace RgFanboy_Desktop;
@@ -5,47 +7,34 @@ namespace RgFanboy_Desktop;
 internal sealed record MonitorSample(GpuReading? Gpu, double? CpuCelsius, double? CaseRpm,
     double? CpuFanRpm, string BoardSource, string? GpuError);
 
-internal sealed class DesktopMonitor(bool directBoard)
+internal sealed class DesktopMonitor(bool directBoard) : IDisposable
 {
     private readonly object boardGate = new();
     private MotherboardFans? board;
-    private Func<float?>? readCpu;
-    private Func<float?>? readCpuFan;
-    private IManualFanChannel? ezConnect;
-    private bool boardInUse;
-    private string? boardError;
 
-    // Closing the read session before another PawnIO operation prevents competing
-    // controller instances and leaves the fan command's restoration path in charge.
-    internal void UseBoard(Action work)
+    // Desktop controls borrow this connection. The window closes it after
+    // monitoring, fan restoration and the display session have all finished.
+    internal MotherboardFans OpenBoard()
     {
         lock (boardGate)
         {
-            CloseBoard();
-            boardInUse = true;
-        }
-        try
-        {
-            work();
-        }
-        finally
-        {
-            lock (boardGate)
-            {
-                boardError = null;
-                boardInUse = false;
-            }
+            if (!directBoard)
+                throw new InvalidOperationException("Restart RgFanboy as administrator for direct motherboard access.");
+            if (board is not null)
+                return board;
+            if (!MotherboardFans.PawnIoInstalled)
+                throw new InvalidOperationException("Install the official signed PawnIO driver for CPU and fan readings.");
+            return board = MotherboardFans.Open(includeCpu: true);
         }
     }
 
-    private void CloseBoard()
+    public void Dispose()
     {
-        var previous = board;
-        board = null;
-        readCpu = null;
-        readCpuFan = null;
-        ezConnect = null;
-        previous?.Dispose();
+        lock (boardGate)
+        {
+            board?.Dispose();
+            board = null;
+        }
     }
 
     internal void Run(bool live, Func<AmdGpuSensors> openGpu,
@@ -53,9 +42,12 @@ internal sealed class DesktopMonitor(bool directBoard)
     {
         string? gpuError = null;
         var gpu = TryOpenGpu();
-        using var tracking = live ? gpu?.Track() : null;
-        try
-        {
+        using var tracking = live ? TryTrackGpu() : null;
+        Func<float?>? readCpu = null;
+        Func<float?>? readCpuFan = null;
+        IManualFanChannel? ezConnect = null;
+        string boardStatus = "Restart as administrator for CPU temperature and motherboard RPM.";
+        long lastBoardFailure = 0;
         do
         {
             cancellation.ThrowIfCancellationRequested();
@@ -72,18 +64,31 @@ internal sealed class DesktopMonitor(bool directBoard)
             {
                 gpuError = error.Message;
             }
-
-            report(ReadBoard(current, gpuError));
+            report(ReadBoard(current));
         }
         while (live && !cancellation.WaitHandle.WaitOne(TimeSpan.FromSeconds(2)));
-        }
-        finally
+
+        MonitorSample ReadBoard(GpuReading? current)
         {
-            lock (boardGate)
+            if (directBoard && (lastBoardFailure == 0 || Stopwatch.GetElapsedTime(lastBoardFailure) >= TimeSpan.FromSeconds(10)))
             {
-                CloseBoard();
-                boardError = null;
+                try
+                {
+                    var source = OpenBoard();
+                    readCpu ??= source.OpenCpuTemperature();
+                    readCpuFan ??= source.OpenCpuFanRpm();
+                    ezConnect ??= source.OpenEzConnect();
+                    var reading = new MonitorSample(current, readCpu(), ezConnect.Read().Rpm, readCpuFan(), "PawnIO", gpuError);
+                    lastBoardFailure = 0;
+                    return reading;
+                }
+                catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or Win32Exception)
+                {
+                    lastBoardFailure = Stopwatch.GetTimestamp();
+                    boardStatus = error.Message;
+                }
             }
+            return new(current, null, null, null, boardStatus, gpuError);
         }
 
         AmdGpuSensors? TryOpenGpu()
@@ -98,48 +103,18 @@ internal sealed class DesktopMonitor(bool directBoard)
                 return null;
             }
         }
-    }
 
-    private MonitorSample ReadBoard(GpuReading? gpu, string? gpuError)
-    {
-        string? directStatus = null;
-        if (directBoard)
+        IDisposable? TryTrackGpu()
         {
-            lock (boardGate)
+            try
             {
-                if (!boardInUse && boardError is null)
-                {
-                    try
-                    {
-                        if (board is null)
-                        {
-                            board = MotherboardFans.Open(includeCpu: true);
-                            readCpu = board.OpenCpuTemperature();
-                            readCpuFan = board.OpenCpuFanRpm();
-                            ezConnect = board.OpenEzConnect();
-                        }
-                        return new(gpu, readCpu!(), ezConnect!.Read().Rpm, readCpuFan!(), "PawnIO", gpuError);
-                    }
-                    catch (Exception error) when (error is IOException or InvalidOperationException or
-                        UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-                    {
-                        boardError = $"PawnIO · {error.Message}";
-                        CloseBoard();
-                    }
-                }
-                directStatus = boardInUse ? "Motherboard readings paused during direct hardware control." : boardError;
+                return gpu?.Track();
             }
-        }
-        try
-        {
-            var shared = HwinfoSensors.Read();
-            return new(gpu, shared.CpuTemperature, shared.Fans.FirstOrDefault(fan => fan.Label == "EZ Conn")?.Rpm,
-                shared.Fans.FirstOrDefault(fan => fan.Label == "CPU")?.Rpm, "HWiNFO shared memory", gpuError);
-        }
-        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            return new(gpu, null, null, null, directStatus ?? (error is FileNotFoundException
-                ? "Enable HWiNFO shared memory for CPU temperature and motherboard RPM." : $"HWiNFO · {error.Message}"), gpuError);
+            catch (InvalidOperationException)
+            {
+                // Current GPU readings are still available without history tracking.
+                return null;
+            }
         }
     }
 }

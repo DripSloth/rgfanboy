@@ -72,9 +72,15 @@
                                        AutomationProperties.LiveSetting="Polite"/>
                         </StackPanel>
 
-                        <CommandBar x:Name="MonitorActions" DefaultLabelPosition="Right" IsOpen="False">
+                        <InfoBar x:Name="HomeAccessNotice" IsOpen="False" IsClosable="False" Severity="Informational">
+                            <InfoBar.ActionButton>
+                                <Button x:Name="HomeAccessButton" Click="ElevateClicked"/>
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+
+                        <CommandBar x:Name="MonitorActions" HorizontalAlignment="Left" DefaultLabelPosition="Right" IsOpen="False">
                             <AppBarButton AutomationProperties.AutomationId="HomeCooling" Icon="Repair" Label="Fan controls" Click="HomeFeatureClicked" Tag="cooling"/>
-                            <AppBarButton x:Name="HomeLighting" Label="Connect lighting" Click="HomeFeatureClicked" Tag="lighting">
+                            <AppBarButton Label="Lighting controls" Click="HomeFeatureClicked" Tag="lighting">
                                 <AppBarButton.Icon><FontIcon Glyph="&#xE706;"/></AppBarButton.Icon>
                             </AppBarButton>
                             <AppBarButton x:Name="HomeDisplay" Icon="Video" Label="Start AIO display" Click="HomeFeatureClicked" Tag="display"/>
@@ -162,12 +168,9 @@
                             <TextBlock Text="Cooling" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
                             <TextBlock Text="EZ-Connect case fans · BIOS control resumes after a hold or curve session." Style="{StaticResource Muted}"/>
                         </StackPanel>
-                        <InfoBar x:Name="ElevationNotice" IsOpen="True" IsClosable="False" Severity="Informational"
-                                 Title="Administrator access required for fan control"
-                                 Message="Open an administrator session to use the signed PawnIO driver."
-                                 VerticalAlignment="Top">
+                        <InfoBar x:Name="ElevationNotice" IsOpen="False" IsClosable="False" Severity="Informational">
                             <InfoBar.ActionButton>
-                                <Button x:Name="ElevateButton" Content="Open as administrator" Click="ElevateClicked"/>
+                                <Button x:Name="ElevateButton" Click="ElevateClicked"/>
                             </InfoBar.ActionButton>
                         </InfoBar>
                         <CommandBar x:Name="CoolingTools" DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed">
@@ -237,25 +240,21 @@
                     <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
                         <StackPanel Spacing="4">
                             <TextBlock Text="Motherboard lighting" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
-                            <TextBlock Text="Control the case and radiator lighting through OpenRGB." Style="{StaticResource Muted}"/>
+                            <TextBlock Text="Set solid colours for the motherboard's lighting groups." Style="{StaticResource Muted}"/>
                         </StackPanel>
-                        <Expander x:Name="RgbSetup" Header="OpenRGB setup" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                            <StackPanel Spacing="12">
-                                <TextBlock Style="{StaticResource Muted}" MaxWidth="680" HorizontalAlignment="Left"
-                                           Text="Open OpenRGB, go to SDK Server and start the server on 127.0.0.1:6742. Return here and select Connect. For each group you want to control, set its LED count and select Direct mode in OpenRGB."/>
-                                <CommandBar DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed">
-                                    <AppBarButton Icon="Copy" Label="Copy startup command" Click="CopyOpenRgbCommand"/>
-                                    <AppBarButton Label="Get OpenRGB" Icon="Download" Click="DownloadOpenRgb"/>
-                                </CommandBar>
-                                <TextBlock x:Name="RgbSetupStatus" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
-                            </StackPanel>
-                        </Expander>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <InfoBar x:Name="RgbConnection" IsOpen="False" IsClosable="False" Severity="Warning"/>
+                            <TextBlock x:Name="RgbStatus" Text="Detect the MSI lighting controller to begin."
+                                       Style="{StaticResource Muted}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                            <Button x:Name="ReadRgbButton" Grid.Column="1" Content="Detect controller" Click="ReadRgbClicked" VerticalAlignment="Center"/>
+                        </Grid>
                         <Border Style="{StaticResource Surface}">
                             <StackPanel Spacing="14">
                                 <TextBlock Text="Header colour" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
-                                <InfoBar x:Name="RgbConnection" Title="OpenRGB disconnected" Message="Start the local SDK server, then select Connect."
-                                         IsOpen="True" IsClosable="False" Severity="Informational"/>
-                                <TextBlock x:Name="RgbStatus" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
                                 <ComboBox x:Name="ZonePicker" Header="Lighting group" SelectedIndex="0" SelectionChanged="ZoneChanged" MaxWidth="390">
                                     <ComboBoxItem Content="JAF · Case fans and strip" Tag="JAF"/>
                                     <ComboBoxItem Content="JARGB 1" Tag="JARGB 1"/>
@@ -275,8 +274,8 @@
                                     </Button>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button x:Name="ReadRgbButton" Content="Connect" Click="ReadRgbClicked"/>
                                     <Button x:Name="SetRgbButton" Content="Apply colour" Style="{StaticResource AccentButtonStyle}" Click="SetRgbClicked"/>
+                                    <Button x:Name="TurnOffRgbButton" Content="Turn off group" Click="TurnOffRgbClicked"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -296,13 +295,13 @@
                                            Style="{StaticResource Muted}"/>
                                 <ComboBox x:Name="DisplaySource" Header="Temperature and fan speed shown on the cooler" SelectedIndex="0" SelectionChanged="DisplaySourceChanged">
                                     <ComboBoxItem Content="GPU temperature and GPU fan speed"/>
-                                    <ComboBoxItem Content="CPU temperature and CPU fan speed · HWiNFO"/>
-                                    <ComboBoxItem x:Name="DirectDisplaySource" Content="CPU temperature and CPU fan speed · PawnIO"/>
+                                    <ComboBoxItem Content="CPU temperature and CPU fan speed"/>
                                 </ComboBox>
                                 <TextBlock x:Name="DisplaySourceInfo" Style="{StaticResource Muted}" MaxWidth="660" HorizontalAlignment="Left"/>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button x:Name="ReadDisplayButton" Content="Check display" Click="ReadDisplayClicked"/>
                                     <Button x:Name="StartDisplayButton" Content="Start display" Style="{StaticResource AccentButtonStyle}" Click="StartDisplayClicked"/>
+                                    <Button x:Name="DisplayAccessButton" Click="ElevateClicked" Visibility="Collapsed"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -392,8 +391,8 @@
                            VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                     <Button x:Name="HideToTrayButton" Content="Hide to tray" Click="HideToTrayClicked" Visibility="Collapsed"/>
-                    <Button x:Name="StopButton" Content="Stop" Click="StopClicked" Visibility="Collapsed"
-                            AutomationProperties.Name="Stop hardware operation"/>
+                    <Button x:Name="StopCoolingButton" Content="Stop fans" Click="StopCoolingClicked" Visibility="Collapsed"/>
+                    <Button x:Name="StopDisplayButton" Content="Stop display" Click="StopDisplayClicked" Visibility="Collapsed"/>
                 </StackPanel>
             </Grid>
         </Border>
