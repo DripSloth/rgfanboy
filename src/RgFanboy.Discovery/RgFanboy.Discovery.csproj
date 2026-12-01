@@ -8,7 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RgFanboy.Discovery.Tests" />
-    <InternalsVisibleTo Include="RgFanboy.Desktop" />
+    <InternalsVisibleTo Include="RGfanBoy" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="[0.9.7-pre759]" />
   </ItemGroup>
 </Project>

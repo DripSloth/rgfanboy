@@ -1,8 +1,20 @@
 # RGfanBoy
 
-RgFanboy is a Windows 11 desktop app for monitoring, EZ-Connect fan control, motherboard lighting and Cooler Master display telemetry. It talks directly to the hardware on the tested PC. **Get signed PawnIO** opens the official driver download for one-time setup. Once it is installed, **Restart as administrator** enables motherboard access in the same app. The command-line tools remain available. See the [development roadmap](docs/roadmap.md).
+RGfanBoy is a Windows 11 desktop app for monitoring, EZ-Connect fan control, motherboard lighting and Cooler Master display telemetry. It talks directly to the hardware on the tested PC. Windows requests administrator access when you launch it from a standard session. **Get signed PawnIO** opens the official driver download for one-time motherboard setup. The command-line tools remain available from the source checkout. See the [development roadmap](docs/roadmap.md).
 
-## Run the desktop app
+## Portable setup
+
+Run `RGfanBoy-1.0.0-win-x64-Portable-Setup.exe`, choose an empty folder and open `RGfanBoy.exe` inside it. Setup extracts the app and both runtimes into that folder. Keep the entire folder together when you move it. Profiles stay under `%LOCALAPPDATA%\RgFanboy`.
+
+To build the installer, use PowerShell 7, the x64 .NET 10 SDK and [portable NSIS](https://nsis.sourceforge.io/Download). From the repository root, run the following with the path to your MakeNSIS executable.
+
+```powershell
+.\tools\Build-PortableInstaller.ps1 -MakeNsis (Get-Command makensis.exe -ErrorAction Stop).Source
+```
+
+The script stages a fresh self-contained build and writes the installer and its SHA-256 file to `dist`.
+
+## Run from source
 
 Use the x64 .NET 10 SDK on Windows 11. Build from the repository root in PowerShell.
 
@@ -11,20 +23,20 @@ $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
 if (-not $dotnet) { $dotnet = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe' }
 & $dotnet build .\src\RgFanboy.Desktop --configuration Release
 if ($LASTEXITCODE -eq 0) {
-    & .\src\RgFanboy.Desktop\bin\Release\net10.0-windows10.0.26100.0\win-x64\RgFanboy.Desktop.exe
+    Start-Process .\src\RgFanboy.Desktop\bin\Release\net10.0-windows10.0.26100.0\win-x64\RGfanBoy.exe
 }
 ```
 
-Live monitoring starts when RgFanboy opens. **Home** shows sensor readings and recent temperatures, with shortcuts for fan controls, lighting, the AIO display and profiles. To pause monitoring or read a single sample, open the Home toolbar's **More** menu. The title bar shows RgFanboy's own CPU usage and RAM working set.
+Live monitoring starts when RGfanBoy opens. **Home** shows sensor readings and recent temperatures, with shortcuts for fan controls, lighting, the AIO display and profiles. To pause monitoring or read a single sample, open the Home toolbar's **More** menu. The title bar shows RGfanBoy's own CPU usage and RAM working set.
 
 - **Cooling** opens, edits and saves the same JSON curves as the CLI. With motherboard access enabled, read fan duty and RPM, run a timed boost or start a curve. **Stop fans** and window close wait for the backend to finish restoring BIOS control.
 - **Lighting** detects the MSI controller through Windows HID. Choose a header and apply a solid colour or turn that group off. For profiles, RgFanboy detects the controller automatically when it applies the saved colour.
 - **AIO display** sends telemetry over USB. Choose GPU temperature and fan RPM through the AMD graphics driver, or CPU package temperature and CPU fan RPM through PawnIO. Both modes can run alongside fan control, lighting and live monitoring. **Stop display** stops only the display.
 - **Profiles** saves the current fan curve, selected lighting header and colour, and AIO source. **Load settings** fills in the controls. **Run routine** also performs the single action saved with the profile.
 
-Choose **Use selected at launch** to load a profile and run its routine whenever RgFanboy opens. **Clear startup profile** returns to live monitoring alone at launch. A routine that uses PawnIO requires an administrator session. **Restart as administrator** loads startup settings and waits for an explicit control action. Existing profiles that selected HWiNFO now select the native CPU source.
+Choose **Use selected at launch** to load a profile and run its routine whenever RGfanBoy opens. **Clear startup profile** returns to live monitoring alone at launch. A routine that uses PawnIO needs the signed driver. Existing profiles that selected HWiNFO now select the native CPU source.
 
-In the standard-user window, **Hide to tray** keeps an active session running in the background. The monitor keeps sampling and redraws its recent history when you return to it. Use the notification-area icon to show the window, stop the active operation or exit. Closing the window requests shutdown and waits for any active fan restoration.
+**Hide to tray** keeps an active session running in the background. The monitor keeps sampling and redraws its recent history when you return to it. Use the notification-area icon to show the window, stop active hardware operations or exit. Closing the window requests shutdown and waits for any active fan restoration.
 
 Profiles are stored in `%LOCALAPPDATA%\RgFanboy\Profiles` and the startup preference in `%LOCALAPPDATA%\RgFanboy\startup.json`.
 

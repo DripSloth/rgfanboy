@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
         };
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        AppTitleBar.Subtitle = Shell.IsElevated ? "Administrator" : "v0.8.3";
+        AppTitleBar.Subtitle = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}";
         AppWindow.Resize(new SizeInt32(1280, 936));
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         AppWindow.SetIcon(iconPath);
@@ -45,28 +45,25 @@ public sealed partial class MainWindow : Window
             if (args.WindowActivationState != WindowActivationState.Deactivated)
                 Shell.RefreshDriverStatus();
         };
-        if (!Shell.IsElevated)
-        {
-            tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this), iconPath, () => Shell.CanStop,
-                () => DispatcherQueue.TryEnqueue(ShowWindow),
-                () => DispatcherQueue.TryEnqueue(Shell.RequestStop),
-                () => DispatcherQueue.TryEnqueue(ExitFromTray),
-                available => DispatcherQueue.TryEnqueue(() =>
-                {
-                    Shell.SetTrayAvailability(available);
-                    if (!available && !AppWindow.IsVisible)
-                        ShowWindow();
-                }));
-            Shell.SetTrayAvailability(tray.IsRegistered);
-            Shell.HideToTrayRequested += () =>
+        tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this), iconPath, () => Shell.CanStop,
+            () => DispatcherQueue.TryEnqueue(ShowWindow),
+            () => DispatcherQueue.TryEnqueue(Shell.RequestStop),
+            () => DispatcherQueue.TryEnqueue(ExitFromTray),
+            available => DispatcherQueue.TryEnqueue(() =>
             {
-                if (tray.IsRegistered)
-                {
-                    AppWindow.Hide();
-                    UpdateWindowVisibility();
-                }
-            };
-        }
+                Shell.SetTrayAvailability(available);
+                if (!available && !AppWindow.IsVisible)
+                    ShowWindow();
+            }));
+        Shell.SetTrayAvailability(tray.IsRegistered);
+        Shell.HideToTrayRequested += () =>
+        {
+            if (tray.IsRegistered)
+            {
+                AppWindow.Hide();
+                UpdateWindowVisibility();
+            }
+        };
 
         Closed += (_, _) =>
         {

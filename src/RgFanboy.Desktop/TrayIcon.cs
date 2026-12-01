@@ -53,12 +53,18 @@ internal sealed class TrayIcon : IDisposable
             Flags = 0x01 | 0x02 | 0x04 | 0x80, // Message, icon, tip and standard tooltip.
             Callback = CallbackMessage,
             Icon = image,
-            Tip = "RgFanboy",
+            Tip = "RGfanBoy",
             Info = "",
             InfoTitle = "",
             Version = 4
         };
-        subclassInstalled = image != 0 && SetWindowSubclass(window, callback, 1, 0);
+        // Explorer normally runs at medium integrity. Accept only this icon's
+        // notification and the shell's taskbar recreation broadcast.
+        const uint AllowMessage = 1;
+        subclassInstalled = image != 0 &&
+            ChangeWindowMessageFilterEx(window, CallbackMessage, AllowMessage, 0) &&
+            shellRestart != 0 && ChangeWindowMessageFilterEx(window, shellRestart, AllowMessage, 0) &&
+            SetWindowSubclass(window, callback, 1, 0);
         if (subclassInstalled)
             RegisterIcon();
     }
@@ -102,7 +108,7 @@ internal sealed class TrayIcon : IDisposable
             return;
         try
         {
-            AppendMenuW(menu, 0, OpenCommand, "&Show RgFanboy");
+            AppendMenuW(menu, 0, OpenCommand, "&Show RGfanBoy");
             AppendMenuW(menu, canStop() ? 0u : 1u, StopCommand, "S&top hardware operations");
             AppendMenuW(menu, 0x0800, 0, null);
             AppendMenuW(menu, 0, ExitCommand, "&Exit");
@@ -188,6 +194,11 @@ internal sealed class TrayIcon : IDisposable
     [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint RegisterWindowMessageW(string name);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChangeWindowMessageFilterEx(nint window, uint message, uint action, nint filterInfo);
 
     [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

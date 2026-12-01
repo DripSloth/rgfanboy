@@ -27,7 +27,7 @@ public sealed partial class MainPage : Page
     private int monitorRefreshPending;
     private volatile bool renderMonitor = true;
     private bool windowVisible = true;
-    private enum HardwareArea { Cooling, CoolingRead, Lighting, Display, Elevation }
+    private enum HardwareArea { Cooling, CoolingRead, Lighting, Display }
     private sealed record HardwareOperation(CancellationTokenSource Cancellation, string? StopMessage);
     private readonly Dictionary<HardwareArea, HardwareOperation> operations = [];
     private CancellationTokenSource? monitorCancellation;
@@ -46,7 +46,6 @@ public sealed partial class MainPage : Page
 
     internal event Action? ReadyToClose;
     internal event Action? HideToTrayRequested;
-    internal bool IsElevated => elevated;
     private bool HasMotherboardAccess => elevated && pawnIoInstalled;
 
     public MainPage()
@@ -320,12 +319,12 @@ public sealed partial class MainPage : Page
             : "Monitoring paused";
         MonitorState.Text = state;
         HomeDisplay.IsEnabled = CanStartDisplay(SelectedDisplaySource);
-        UpdateAccessNotice(HomeAccessNotice, HomeAccessButton);
+        UpdateDriverNotice(HomeAccessNotice);
         if (BoostButton is not null)
         {
             bool idle = CanStart(HardwareArea.Cooling);
             bool canAccessBoard = HasMotherboardAccess && idle;
-            UpdateAccessNotice(ElevationNotice, ElevateButton);
+            UpdateDriverNotice(CoolingDriverNotice);
             CoolingTools.Visibility = HasMotherboardAccess ? Visibility.Visible : Visibility.Collapsed;
             FanReadings.Visibility = CoolingTools.Visibility;
             ReadFansButton.IsEnabled = HasMotherboardAccess && CanStart(HardwareArea.CoolingRead);
@@ -356,10 +355,8 @@ public sealed partial class MainPage : Page
             DisplaySource.IsEnabled = CanStart(HardwareArea.Display);
             ReadDisplayButton.IsEnabled = CanStart(HardwareArea.Display);
             StartDisplayButton.IsEnabled = CanStartDisplay(SelectedDisplaySource);
-            DisplayAccessButton.Visibility = SelectedDisplaySource == ProfileDisplaySource.PawnIo && !HasMotherboardAccess
+            DisplayAccessButton.Visibility = SelectedDisplaySource == ProfileDisplaySource.PawnIo && !pawnIoInstalled
                 ? Visibility.Visible : Visibility.Collapsed;
-            DisplayAccessButton.Content = AccessAction;
-            DisplayAccessButton.IsEnabled = CanStart(HardwareArea.Elevation);
             UpdateDisplaySourceInfo();
         }
         UpdateStopButton(StopCoolingButton, HardwareArea.Cooling);
@@ -370,19 +367,13 @@ public sealed partial class MainPage : Page
         UpdateProfileControls();
     }
 
-    private string AccessAction => pawnIoInstalled ? "Restart as administrator" : "Get signed PawnIO";
-
-    private void UpdateAccessNotice(InfoBar notice, Button button)
+    private void UpdateDriverNotice(InfoBar notice)
     {
-        notice.IsOpen = !HasMotherboardAccess;
+        notice.IsOpen = !pawnIoInstalled;
         if (!notice.IsOpen)
             return;
-        notice.Title = pawnIoInstalled ? "Full motherboard access" : "One-time driver setup";
-        notice.Message = pawnIoInstalled
-            ? "Restart RgFanboy as administrator to unlock fan control, CPU temperature and CPU display mode."
-            : "Install the official signed PawnIO driver to unlock fan control and direct CPU readings.";
-        button.Content = AccessAction;
-        button.IsEnabled = CanStart(HardwareArea.Elevation);
+        notice.Title = "One-time driver setup";
+        notice.Message = "Install the official signed PawnIO driver for fan control and direct CPU readings.";
     }
 
     private void UpdateStopButton(Button button, HardwareArea area)
@@ -558,35 +549,10 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private async void ElevateClicked(object sender, RoutedEventArgs args)
+    private async void GetPawnIoClicked(object sender, RoutedEventArgs args)
     {
-        if (!pawnIoInstalled)
-        {
-            if (!await Launcher.LaunchUriAsync(new Uri("https://pawnio.eu/")))
-                ShowError("PawnIO setup", "Open pawnio.eu to get the official signed driver.");
-            return;
-        }
-        if (elevated)
-            return;
-
-        string executable = Path.Combine(AppContext.BaseDirectory, "RgFanboy.Desktop.exe");
-        bool launched = await RunOperation(HardwareArea.Elevation, "Restarting with motherboard access", _ =>
-        {
-            try
-            {
-                var launch = new ProcessStartInfo(executable) { UseShellExecute = true, Verb = "runas" };
-                launch.ArgumentList.Add("--load-startup-only");
-                using var process = Process.Start(launch);
-                if (process is null)
-                    throw new InvalidOperationException("Windows did not open the administrator window.");
-            }
-            catch (Win32Exception error) when (error.NativeErrorCode == 1223)
-            {
-                throw new InvalidOperationException("Windows elevation was cancelled.");
-            }
-        }, "Administrator window opened");
-        if (launched && RequestClose())
-            ReadyToClose?.Invoke();
+        if (!await Launcher.LaunchUriAsync(new Uri("https://pawnio.eu/")))
+            ShowError("PawnIO setup", "Open pawnio.eu to get the official signed driver.");
     }
 
     private async void ReadFansClicked(object sender, RoutedEventArgs args)
@@ -905,7 +871,7 @@ public sealed partial class MainPage : Page
         {
             ProfileDisplaySource.Gpu => "Uses Radeon edge temperature and GPU fan RPM. The load bar and clock show CPU activity.",
             ProfileDisplaySource.PawnIo when !pawnIoInstalled => "Install the signed PawnIO driver for CPU package temperature and CPU fan RPM.",
-            ProfileDisplaySource.PawnIo when !elevated => "Restart as administrator to show CPU package temperature and CPU fan RPM.",
+            ProfileDisplaySource.PawnIo when !elevated => "Launch RGfanBoy.exe to grant administrator access for direct CPU readings.",
             ProfileDisplaySource.PawnIo => "Reads CPU package temperature and CPU fan RPM directly from the motherboard.",
             _ => "Choose which temperature and fan speed to send."
         };

@@ -10,7 +10,7 @@
 | v0.6.0 | Unified graphical interface (complete) |
 | v0.7.0 | Profiles, automation and system tray (complete) |
 | v0.8.0 | Performance optimisation (complete) |
-| **v1.0.0** | **Stable portable release (next)** |
+| **v1.0.0** | **Stable portable release (local build complete)** |
 
 ## Milestone order
 

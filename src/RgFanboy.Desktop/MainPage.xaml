@@ -74,7 +74,7 @@
 
                         <InfoBar x:Name="HomeAccessNotice" IsOpen="False" IsClosable="False" Severity="Informational">
                             <InfoBar.ActionButton>
-                                <Button x:Name="HomeAccessButton" Click="ElevateClicked"/>
+                                <Button Content="Get signed PawnIO" Click="GetPawnIoClicked"/>
                             </InfoBar.ActionButton>
                         </InfoBar>
 
@@ -168,9 +168,9 @@
                             <TextBlock Text="Cooling" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
                             <TextBlock Text="EZ-Connect case fans · BIOS control resumes after a hold or curve session." Style="{StaticResource Muted}"/>
                         </StackPanel>
-                        <InfoBar x:Name="ElevationNotice" IsOpen="False" IsClosable="False" Severity="Informational">
+                        <InfoBar x:Name="CoolingDriverNotice" IsOpen="False" IsClosable="False" Severity="Informational">
                             <InfoBar.ActionButton>
-                                <Button x:Name="ElevateButton" Click="ElevateClicked"/>
+                                <Button Content="Get signed PawnIO" Click="GetPawnIoClicked"/>
                             </InfoBar.ActionButton>
                         </InfoBar>
                         <CommandBar x:Name="CoolingTools" DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed">
@@ -301,7 +301,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button x:Name="ReadDisplayButton" Content="Check display" Click="ReadDisplayClicked"/>
                                     <Button x:Name="StartDisplayButton" Content="Start display" Style="{StaticResource AccentButtonStyle}" Click="StartDisplayClicked"/>
-                                    <Button x:Name="DisplayAccessButton" Click="ElevateClicked" Visibility="Collapsed"/>
+                                    <Button x:Name="DisplayAccessButton" Content="Get signed PawnIO" Click="GetPawnIoClicked" Visibility="Collapsed"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -364,7 +364,7 @@
 
                             <Border x:Name="ProfileStartupCard" Grid.Row="2" Style="{StaticResource Surface}">
                                 <StackPanel Spacing="13">
-                                    <TextBlock Text="When RgFanboy opens" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBlock Text="When RGfanBoy opens" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
                                     <TextBlock x:Name="StartupProfileText" Text="No startup profile selected." Style="{StaticResource Muted}"/>
                                     <CommandBar x:Name="StartupProfileActions" DefaultLabelPosition="Right" IsOpen="False">
                                         <AppBarButton x:Name="SetStartupButton" Label="Use selected at launch" Icon="Accept" Click="SetStartupClicked"/>

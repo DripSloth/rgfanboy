@@ -190,6 +190,14 @@ The desktop uses direct CPU temperature and fan RPM through the official signed 
 
 On 2 December 2026, the target PC ran live monitoring, CPU AIO display output and a fan curve in one elevated window without HWiNFO. EZ-Connect reported 75% duty at 1,351 RPM before the curve and 96% at 1,799 RPM during it. The AIO received CPU temperature and CPU fan RPM while the override was active. Stop fans completed the BIOS restoration check and left the display streaming. Pausing live monitoring left the display streaming as well. The independent final EZ-Connect read reported 78% and 1,428 RPM. Restart as administrator replaced the standard window with the full-access window.
 
+## Stable portable release
+
+**v1.0.0** uses the product name RGfanBoy. Windows opens `RGfanBoy.exe` with administrator privileges using its embedded `requireAdministrator` manifest. The NSIS portable setup runs as the invoking user and extracts to an empty folder. The setup bundles the x64 .NET and Windows App SDK runtimes, including the app's compiled XAML and PRI files. The signed PawnIO driver remains a separate one-time prerequisite for motherboard access. Profiles continue to use the existing Windows user directory. [Windows UAC manifests](https://learn.microsoft.com/en-us/windows/win32/secbp/running-with-administrator-privileges) · [Self-contained Windows App SDK deployment](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/self-contained-deploy/deploy-self-contained-apps)
+
+The local Windows 11 release check compared all 485 extracted files against the staged build, confirmed both embedded execution levels, and verified an ordinary shell launch with Windows elevation. The app loaded .NET and WinUI from the extracted folder, read the PawnIO tachometer, detected MSI lighting and sent live CPU telemetry to the cooler. The elevated window hid to the notification area and restored through a callback from the standard Windows session. All 155 automated checks passed.
+
+The installer and application are unsigned local builds. The package contains dependency notices and uses the AMD graphics driver installed on the target PC. Public distribution still requires a review of end-user terms for the AMD integration and the Windows App SDK. [AMD ADLX SDK licence](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX/blob/main/ADLX%20SDK%20License%20Agreement.pdf)
+
 ## Candidate interfaces
 
 | Area | Candidate and evidence |
