@@ -83,7 +83,7 @@ The trial verified changing real PWM and RPM in response to the curve and a retu
 
 ## Motherboard lighting
 
-**v0.4.0 — RGB controller integration (current).** Use OpenRGB 1.1 as a separately installed or portable GPL-2.0 application. RgFanboy uses the SDK v6 protocol over IPv4 loopback. OpenRGB handles HID access and stays outside the RgFanboy distribution. The CLI lists the four target headers and can set a solid colour on an explicitly configured Direct-mode zone. It sends a zone LED update and checks OpenRGB's returned colour buffer. [OpenRGB releases](https://openrgb.org/releases.html) · [SDK protocol](https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/8e16de2/Documentation/OpenRGBSDK.md) · [MS-7E62 controller support](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3210)
+**v0.4.0 — RGB controller integration (complete).** Use OpenRGB 1.1 as a separately installed or portable GPL-2.0 application. RgFanboy uses the SDK v6 protocol over IPv4 loopback. OpenRGB handles HID access and stays outside the RgFanboy distribution. The CLI lists the four target headers and can set a solid colour on an explicitly configured Direct-mode zone. It sends a zone LED update and checks OpenRGB's returned colour buffer. [OpenRGB releases](https://openrgb.org/releases.html) · [SDK protocol](https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/8e16de2/Documentation/OpenRGBSDK.md) · [MS-7E62 controller support](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3210)
 
 | Check on 1 December 2026 | Result |
 | --- | --- |
@@ -91,15 +91,20 @@ The trial verified changing real PWM and RPM in response to the curve and a retu
 | Live CLI zone inventory | Direct mode exposed `JAF` and `JARGB 1` through `JARGB 3`. All four reported zero configured LEDs and a maximum of 240 per zone. The maximum is a controller capability. |
 | Live write guard | `rgb set JAF 102030` exited with an explicit zero-LED error before sending a colour update. |
 | Colour command integration | A simulated SDK server confirmed the CLI sent the requested RGB bytes for only the named zone. A server rejection and a mismatched colour readback both returned an error. |
+| Live JAF colour commands | An isolated OpenRGB session temporarily configured one LED on JAF. Four RgFanboy commands alternated `#600000` and `#000060` every four seconds, and OpenRGB returned the requested colour value each time. The test returned all four zones to their initial zero configured LEDs and closed the test server. |
+| Physical JAF response | The operator observed the three Lian Li side fans, rear fan and case light strip change colour together. The group started dark and stayed blue when the test reset the configured LED count to zero. The operator confirmed the group went dark again after applying `#000000` before restoring the count. |
+| JARGB sweep | OpenRGB returned the expected colour for a one-LED command on each of `JARGB 1` (green), `JARGB 2` (amber) and `JARGB 3` (purple). Each zone count returned to zero after testing. The operator observed the Cooler Master radiator fans and the ring around the AIO display turn purple and retain that colour. No physical mapping was established for JARGB 1 or JARGB 2. |
+| JARGB 3 restoration | The radiator fans and AIO ring started dark. OpenRGB confirmed `#000000` on JARGB 3, then all zone counts returned to zero and the test server closed. The operator confirmed that the radiator fans and ring went dark again. |
+| GPU lighting | The operator observed that the Radeon RX 7800 XT stayed solid blue throughout the motherboard ARGB tests. GPU lighting control remains untested. |
 
-The 761-byte OpenRGB driver can resend cached data for all headers when updating one zone. The SDK confirmation reflects the server's colour buffer. Physical output, original firmware lighting restoration and independence between the connected groups require an observed test after the actual LED counts are configured. The reported EZ Conn routing suggests JAF for the case lighting. Verify that mapping, the connections for the radiator fans and any case strip, and whether the harness mirrors or chains the LEDs. [Pinned OpenRGB driver](https://github.com/CalcProgrammer1/OpenRGB/blob/8e16de2/Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp)
+The 761-byte OpenRGB driver can resend cached data for all headers when updating one zone. The SDK confirmation reflects the server's colour buffer. The operator observed JAF dark while JARGB 3 stayed purple, confirming separate colour control for the two groups. The full LED counts and recovery of arbitrary firmware effects remain open. [Pinned OpenRGB driver](https://github.com/CalcProgrammer1/OpenRGB/blob/8e16de2/Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp)
 
 ## Candidate interfaces
 
 | Area | Candidate and evidence |
 | --- | --- |
 | Motherboard PWM | MSI documents BIOS Hardware Monitor and the `CPU_FAN1`, `PUMP_SYS1` and `SYS_FAN1–6` headers. Its EZ Conn V2 `JAF_2` pinout exposes tachometer and speed-control lines. The direct Windows backend verified manual control of EZ-Connect. The mapping to physical fan groups and control of the other channels remain open. [MSI manual](https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf#page=46) |
-| Case ARGB | MSI documents an ARGB data line on `JAF_2` and separate `JARGB_V2` headers. OpenRGB lists JAF and three JARGB zones through Mystic Light HID. The physical groups and lighting output still need verification. [MSI manual](https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf#page=48) |
+| Motherboard ARGB | MSI documents an ARGB data line on `JAF_2` and separate `JARGB_V2` headers. OpenRGB lists JAF and three JARGB zones through Mystic Light HID. The four case fans and case light strip respond together on JAF. The radiator fans and AIO ring respond together on JARGB 3. [MSI manual](https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf#page=48) |
 | AIO display | The enumerated USB HID interface is a candidate. Cooler Master documents MasterCTRL support for selecting displayed system data. Direct HID commands and supported display fields still need verification. [Cooler Master product page](https://www.coolermaster.com/en-au/products/masterliquid-core-nex-digital-series.html) |
 | CPU telemetry | AMD documents CPU temperature in Adrenalin's performance metrics, which could serve as a reference reading. Its Ryzen Master Monitoring SDK is a candidate for read-only integration. Check SDK compatibility, driver requirements and licence terms before adopting it. [Adrenalin performance metrics](https://www.amd.com/en/resources/support-articles/faqs/DH3-038.html) · [AMD monitoring SDK](https://www.amd.com/en/developer/ryzen-master-monitoring-sdk.html) |
 
@@ -112,5 +117,5 @@ The 761-byte OpenRGB driver can resend cached data for all headers when updating
 - Does the verified direct CPU and motherboard path remain compatible with Memory Integrity enabled?
 - Which physical fans, pump and groups correspond to the reported tachometer labels?
 - Which features does the AIO HID interface support?
-- How is the fan and lighting harness wired? Verify the LED counts, physical fan and lighting groups, and which PWM and ARGB outputs can be controlled independently.
+- What LED counts cover the full JAF and JARGB 3 groups? Verify any remaining PWM and ARGB groups.
 - What is the sustained resource cost of combined CPU, motherboard and GPU monitoring, including the HWiNFO process?

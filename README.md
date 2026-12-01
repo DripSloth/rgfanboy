@@ -1,4 +1,4 @@
-# RgFanboy
+# RGfanBoy
 
 RgFanboy is a Windows 11 desktop hardware-control project. The current C# command-line build supports hardware discovery, fan control and an OpenRGB integration for motherboard lighting. See the [development roadmap](docs/roadmap.md).
 
@@ -78,9 +78,9 @@ From the repository root, run:
 
 - `rgb list` reports the configured LED counts for `JAF` and `JARGB 1` through `JARGB 3`. OpenRGB requires the count to be configured manually.
 - `rgb set` applies one solid colour to a configured zone in Direct mode. Supply six hex digits in red, green and blue order. Quote zone names containing spaces, such as `"JARGB 1"`.
-- RgFanboy checks the returned OpenRGB colour state. Confirm the physical effect at the PC and reload your OpenRGB profile to restore its lighting. The MSI driver can resend its cached data for other headers during a zone update.
+- RgFanboy checks the returned OpenRGB colour state. To restore your preferred lighting, reload its OpenRGB profile. For an originally dark zone, send `000000` before resetting the LED count. The test PC's case fans retained their last colour after the temporary count was reset. The MSI driver can resend its cached data for other headers during a zone update.
 
-OpenRGB is a separate optional application. Its MSI HID controller worked without elevation on the test PC. ARGB setup and physical zone mapping are still pending on that PC.
+OpenRGB is a separate optional application. Its MSI HID controller worked without elevation on the test PC. JAF changes the three side fans, the rear fan and the case light strip together. JARGB 3 changes the three radiator fans and the ring around the AIO display together. The full LED counts and remaining physical groups are tracked in the [project brief](docs/project-brief.md#motherboard-lighting).
 
 ## Verify the build
 
