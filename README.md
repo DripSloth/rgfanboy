@@ -1,6 +1,6 @@
 # RGfanboy
 
-RGfanboy is a Windows 11 desktop app for monitoring, EZ-Connect fan control, motherboard lighting and Cooler Master display telemetry. It talks directly to the hardware on the tested PC. Windows requests administrator access when you launch it from a standard session. **Get signed PawnIO** opens the official driver download for one-time motherboard setup. The command-line tools remain available from the source checkout. See the [development roadmap](docs/roadmap.md).
+RGfanboy is a Windows desktop app for monitoring and configuring fan control, RGB lighting and Cooler Master displays. PawnIO setup is required for it to communicate with the hardware directly, but apart from that it has no reliance on any other external utilities e.g. HWiNFO. **Get signed PawnIO** opens the official driver download for one-time motherboard setup.
 
 ## Portable setup
 
