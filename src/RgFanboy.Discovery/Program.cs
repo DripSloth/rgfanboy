@@ -11,6 +11,8 @@ const string usage = """
            RgFanboy.Discovery fans curve ez-conn <file.json> [--count N]
            RgFanboy.Discovery rgb list
            RgFanboy.Discovery rgb set <JAF|"JARGB 1"|"JARGB 2"|"JARGB 3"> <RRGGBB>
+           RgFanboy.Discovery display info
+           RgFanboy.Discovery display watch [--gpu|--hwinfo] [--count N]
     """;
 
 if (args.Length == 0 || args is ["-h" or "--help"])
@@ -28,7 +30,8 @@ bool usb = args is ["usb"];
 var sensorOptions = SensorRunOptions.Parse(args);
 var fanOptions = FanCommandOptions.Parse(args);
 var rgbOptions = RgbCommandOptions.Parse(args);
-if (!usb && sensorOptions is null && fanOptions is null && rgbOptions is null)
+var displayOptions = DisplayOptions.Parse(args);
+if (!usb && sensorOptions is null && fanOptions is null && rgbOptions is null && displayOptions is null)
 {
     Console.Error.WriteLine(usage);
     return 2;
@@ -58,6 +61,9 @@ try
 
     if (rgbOptions is not null)
         return RgbCommands.Run(rgbOptions);
+
+    if (displayOptions is not null)
+        return DisplayCommands.Run(displayOptions);
 
     return fanOptions is not null ? FanCommands.Run(fanOptions) : RunSensors(sensorOptions!);
 }

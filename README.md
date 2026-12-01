@@ -1,6 +1,6 @@
 # RGfanBoy
 
-RgFanboy is a Windows 11 desktop hardware-control project. The current C# command-line build supports hardware discovery, fan control and an OpenRGB integration for motherboard lighting. See the [development roadmap](docs/roadmap.md).
+RgFanboy is a Windows 11 desktop hardware-control project. The current C# command-line build supports hardware discovery, fan control, motherboard lighting and Cooler Master display telemetry. See the [development roadmap](docs/roadmap.md).
 
 ## Run discovery
 
@@ -81,6 +81,20 @@ From the repository root, run:
 - RgFanboy checks the returned OpenRGB colour state. To restore your preferred lighting, reload its OpenRGB profile. For an originally dark zone, send `000000` before resetting the LED count. The test PC's case fans retained their last colour after the temporary count was reset. The MSI driver can resend its cached data for other headers during a zone update.
 
 OpenRGB is a separate optional application. Its MSI HID controller worked without elevation on the test PC. JAF changes the three side fans, the rear fan and the case light strip together. JARGB 3 changes the three radiator fans and the ring around the AIO display together. The full LED counts and remaining physical groups are tracked in the [project brief](docs/project-brief.md#motherboard-lighting).
+
+## Cooler Master AIO display
+
+```powershell
+& $dotnet run --configuration Release --project .\src\RgFanboy.Discovery -- display info
+& $dotnet run --configuration Release --project .\src\RgFanboy.Discovery -- display watch --count 5
+& $dotnet run --configuration Release --project .\src\RgFanboy.Discovery -- display watch --gpu --count 5
+```
+
+`display info` reads the USB HID identity and report lengths. The write path targets `MLQ-Core-Nex-Digital-WH` (`2516:0234`, device version `0x1003`). Close MasterCTRL before running `display watch` so RgFanboy can open the display exclusively.
+
+For direct motherboard readings on the target PC, run `display watch` from an elevated terminal with PawnIO installed. Add `--hwinfo` to use the HWiNFO shared-memory export instead. The display gets CPU package temperature, CPU load, the Windows-reported clock and CPU fan RPM about every two seconds. In `--gpu` mode, the Radeon RX 7800 XT provides edge temperature and fan RPM through ADLX. That mode runs as a standard user. Omit `--count` to run until Ctrl+C.
+
+The display commands send telemetry to the segmented screen through USB. On the test unit, the screen went blank after updates stopped. The pump and fan speeds are controlled through their motherboard headers. The physical RGB ring is on the motherboard ARGB group, described above.
 
 ## Verify the build
 

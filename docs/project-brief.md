@@ -8,7 +8,7 @@ Build one lightweight Windows 11 desktop app for custom fan curves, RGB control 
 
 - Use C#. The UI framework and hardware-access libraries are open decisions.
 - Keep hardware access separate from the UI and fan-curve logic so the logic can be tested without the target PC.
-- Use an x64 .NET 10 console tool for snapshots, foreground monitoring, fan control and motherboard lighting. Hardware providers sit behind the console entry point. See the [build and run commands](../README.md).
+- Use an x64 .NET 10 console tool for snapshots, foreground monitoring, fan control, motherboard lighting and display telemetry. Hardware providers sit behind the console entry point. See the [build and run commands](../README.md).
 - Use Windows Configuration Manager for present USB metadata and evaluate the installed AMD ADLX driver library locally for GPU readings. Any external release that includes ADLX integration needs a distribution review under the [AMD ADLX SDK licence](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX/blob/main/ADLX%20SDK%20License%20Agreement.pdf), including its object-code distribution and end-user licence provisions. The prototype uses the system copy of the DLL.
 - Watch mode requests one ADLX tracking session, reads the latest buffered GPU metrics about every two seconds and balances the tracking request when it exits. It leaves the driver sampling interval and history settings alone. [AMD GPU metrics history API](https://gpuopen.com/manuals/adlx/adlx-sdk-references/adlx-interfaces/performance-monitoring/iadlxperformancemonitoringservices/getgpumetricshistory/)
 - Use HWiNFO64 Shared Memory Support as an optional discovery source for CPU temperature and motherboard RPM. The CLI reads the producer's current snapshot and preserves the original channel labels. HWiNFO runs separately with its own licence and driver. The project contains its reader only. [Shared-memory format reference](https://github.com/templarfelix/hwinfo-mcp/blob/8fa8edcc45a7426e484d57b2aeb1ddf8c6781610/internal/hwinfo/layout.go) · [HWiNFO licensing](https://www.hwinfo.com/licenses/)
@@ -99,13 +99,27 @@ The trial verified changing real PWM and RPM in response to the curve and a retu
 
 The 761-byte OpenRGB driver can resend cached data for all headers when updating one zone. The SDK confirmation reflects the server's colour buffer. The operator observed JAF dark while JARGB 3 stayed purple, confirming separate colour control for the two groups. The full LED counts and recovery of arbitrary firmware effects remain open. [Pinned OpenRGB driver](https://github.com/CalcProgrammer1/OpenRGB/blob/8e16de2/Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp)
 
+## Cooler Master digital display
+
+**v0.5.0 — Direct Cooler Master display communication (complete).** The Windows HID backend targets `MLQ-Core-Nex-Digital-WH` (`2516:0234`, device version `0x1003`, usage `0x00FF:0x0001`). `display info` reads the device metadata. A foreground session opens the HID collection exclusively and sends 64-byte output report `0x10` about every two seconds. Report layout is based on the same-model Linux observation, and the Windows implementation uses the inbox HID driver. [Same-model protocol reference](https://github.com/TheSweetAcid/cooler-master-aio-linux#known-payload-map) · [Microsoft HID output reports](https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/sending-hid-reports)
+
+The CPU page takes package temperature and CPU fan tachometer readings from the existing motherboard provider or optional HWiNFO shared memory. The GPU page uses Radeon RX 7800 XT edge temperature and fan RPM from ADLX. Both pages use Windows CPU busy time, average reported clock and a CPU load bar. The sensor clock is Windows' reported rate from `ProcessorInformation`. The physical RGB ring has its own motherboard lighting path on JARGB 3. [Microsoft CPU timing API](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getsystemtimes) · [Microsoft CPU clock definition](https://learn.microsoft.com/en-us/windows/win32/power/processor-power-information-str)
+
+| Check on 1 December 2026 | Result |
+| --- | --- |
+| Live HID detection | Windows reported 64 bytes each for input, output and feature reports on the target collection. |
+| Live GPU telemetry writes | The standard-user CLI completed five output writes and exited successfully. GPU edge temperature was 45–46 °C, Windows reported 4,201 MHz, and the GPU fan was stopped at 0 RPM. |
+| Live CPU and GPU sequence | An attended run completed five writes per mode. The CPU page sent package temperatures from 57 down to 47 °C and CPU fan readings from 1,035 to 1,137 RPM. The GPU page then sent 42–43 °C edge temperature and 0 RPM. Both commands exited with status 0. |
+| Physical display and idle behaviour | The operator observed figures consistent with the attended test and confirmed the screen went completely dark after the sender stopped. The exact blanking delay and individual icons and bars were not measured. |
+| Missing optional sensor source | `display watch --hwinfo --count 1` reported missing HWiNFO shared memory and exited with status 1 before sending a report. |
+
 ## Candidate interfaces
 
 | Area | Candidate and evidence |
 | --- | --- |
 | Motherboard PWM | MSI documents BIOS Hardware Monitor and the `CPU_FAN1`, `PUMP_SYS1` and `SYS_FAN1–6` headers. Its EZ Conn V2 `JAF_2` pinout exposes tachometer and speed-control lines. The direct Windows backend verified manual control of EZ-Connect. The mapping to physical fan groups and control of the other channels remain open. [MSI manual](https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf#page=46) |
 | Motherboard ARGB | MSI documents an ARGB data line on `JAF_2` and separate `JARGB_V2` headers. OpenRGB lists JAF and three JARGB zones through Mystic Light HID. The four case fans and case light strip respond together on JAF. The radiator fans and AIO ring respond together on JARGB 3. [MSI manual](https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf#page=48) |
-| AIO display | The enumerated USB HID interface is a candidate. Cooler Master documents MasterCTRL support for selecting displayed system data. Direct HID commands and supported display fields still need verification. [Cooler Master product page](https://www.coolermaster.com/en-au/products/masterliquid-core-nex-digital-series.html) |
+| AIO display | Cooler Master documents MasterCTRL support for selecting displayed system data. The project's Windows HID backend drove visible numerical readings on the test unit. The screen blanked after updates stopped. [Cooler Master product page](https://www.coolermaster.com/en-au/products/masterliquid-core-nex-digital-series.html) |
 | CPU telemetry | AMD documents CPU temperature in Adrenalin's performance metrics, which could serve as a reference reading. Its Ryzen Master Monitoring SDK is a candidate for read-only integration. Check SDK compatibility, driver requirements and licence terms before adopting it. [Adrenalin performance metrics](https://www.amd.com/en/resources/support-articles/faqs/DH3-038.html) · [AMD monitoring SDK](https://www.amd.com/en/developer/ryzen-master-monitoring-sdk.html) |
 
 ## Assumptions
@@ -116,6 +130,6 @@ The 761-byte OpenRGB driver can resend cached data for all headers when updating
 
 - Does the verified direct CPU and motherboard path remain compatible with Memory Integrity enabled?
 - Which physical fans, pump and groups correspond to the reported tachometer labels?
-- Which features does the AIO HID interface support?
+- Which individual AIO icons and bars respond to each payload field, and how long does the screen stay on after the sender exits?
 - What LED counts cover the full JAF and JARGB 3 groups? Verify any remaining PWM and ARGB groups.
 - What is the sustained resource cost of combined CPU, motherboard and GPU monitoring, including the HWiNFO process?

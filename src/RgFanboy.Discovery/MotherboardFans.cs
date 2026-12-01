@@ -10,6 +10,7 @@ internal sealed class MotherboardFans : IDisposable
 {
     private const string TargetBoard = "MAG B850 TOMAHAWK MAX WIFI (MS-7E62)";
     private const string TargetController = "Nuvoton NCT6687D-R";
+    private const int CpuFanIndex = 0;
     private const int EzConnectIndex = 3;
     private const string EzConnectLabel = "EZ-Connect Fan";
 
@@ -104,6 +105,21 @@ internal sealed class MotherboardFans : IDisposable
                 ? sensor.Value
                 : null;
         }
+    }
+
+    internal Func<float?> OpenCpuFanRpm()
+    {
+        controller.Update();
+        var tachometer = controller.Sensors.SingleOrDefault(sensor =>
+            sensor.SensorType == SensorType.Fan && sensor.Index == CpuFanIndex && sensor.Name == "CPU Fan");
+        if (tachometer is null)
+            throw new InvalidOperationException("The motherboard CPU Fan tachometer was not detected.");
+
+        return () =>
+        {
+            controller.Update();
+            return tachometer.Value;
+        };
     }
 
     public void Dispose() => computer.Close();
