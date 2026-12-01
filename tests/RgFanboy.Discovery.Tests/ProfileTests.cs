@@ -1,10 +1,10 @@
-using RgFanboy.Discovery;
+using RGfanboy.Discovery;
 
 internal static class ProfileTests
 {
     internal static void Run()
     {
-        string root = Directory.CreateTempSubdirectory("rgfanboy-profile-tests-").FullName;
+        string root = Directory.CreateTempSubdirectory("RGfanboy-profile-tests-").FullName;
         var store = new DesktopProfileStore(root);
         var profile = new DesktopProfile(1, Guid.NewGuid(), " Quiet ",
             [new(35, 45), new(70, 100)], "jaf", "306090", ProfileDisplaySource.Hwinfo, ProfileRoutine.Monitor);

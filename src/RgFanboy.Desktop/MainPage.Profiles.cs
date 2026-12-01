@@ -1,13 +1,13 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using RgFanboy.Discovery;
+using RGfanboy.Discovery;
 
-namespace RgFanboy_Desktop;
+namespace RGfanboy_Desktop;
 
 public sealed partial class MainPage
 {
     private readonly DesktopProfileStore profileStore = new(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RgFanboy"));
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RGfanboy"));
     private Guid? startupProfileId;
     private Guid? loadedProfileId;
     private bool startupSettingUnreadable;

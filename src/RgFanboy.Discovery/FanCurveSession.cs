@@ -1,4 +1,4 @@
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal readonly record struct CurveObservation(float Celsius, int Demand, int? Override, FanSample Fan, bool Emergency);
 

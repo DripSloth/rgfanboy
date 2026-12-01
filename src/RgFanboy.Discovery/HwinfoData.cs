@@ -1,7 +1,7 @@
 using System.Text;
 using static System.Buffers.Binary.BinaryPrimitives;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record BoardFan(string Label, double Rpm);
 

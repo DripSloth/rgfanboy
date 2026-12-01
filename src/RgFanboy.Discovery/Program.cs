@@ -1,18 +1,18 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using RgFanboy.Discovery;
+using RGfanboy.Discovery;
 
 const string usage = """
-    Usage: RgFanboy.Discovery usb
-           RgFanboy.Discovery sensors [--hwinfo] [--watch [--count N]]
-           RgFanboy.Discovery fans list
-           RgFanboy.Discovery fans set ez-conn <duty-percent> --seconds <3–30>
-           RgFanboy.Discovery fans curve check <file.json>
-           RgFanboy.Discovery fans curve ez-conn <file.json> [--count N]
-           RgFanboy.Discovery rgb list
-           RgFanboy.Discovery rgb set <JAF|"JARGB 1"|"JARGB 2"|"JARGB 3"> <RRGGBB>
-           RgFanboy.Discovery display info
-           RgFanboy.Discovery display watch [--gpu|--hwinfo] [--count N]
+    Usage: RGfanboy.Discovery usb
+           RGfanboy.Discovery sensors [--hwinfo] [--watch [--count N]]
+           RGfanboy.Discovery fans list
+           RGfanboy.Discovery fans set ez-conn <duty-percent> --seconds <3–30>
+           RGfanboy.Discovery fans curve check <file.json>
+           RGfanboy.Discovery fans curve ez-conn <file.json> [--count N]
+           RGfanboy.Discovery rgb list
+           RGfanboy.Discovery rgb set <JAF|"JARGB 1"|"JARGB 2"|"JARGB 3"> <RRGGBB>
+           RGfanboy.Discovery display info
+           RGfanboy.Discovery display watch [--gpu|--hwinfo] [--count N]
     """;
 
 if (args.Length == 0 || args is ["-h" or "--help"])

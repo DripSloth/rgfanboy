@@ -1,4 +1,4 @@
-using RgFanboy.Discovery;
+using RGfanboy.Discovery;
 using System.Buffers.Binary;
 using System.Text;
 

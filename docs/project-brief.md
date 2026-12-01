@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build one lightweight Windows 11 desktop app for custom fan curves, RGB control and the features supported by the Cooler Master AIO display. RgFanboy owns the hardware sessions so day-to-day control requires only this app and the relevant drivers. Keep idle resource use low.
+Build one lightweight Windows 11 desktop app for custom fan curves, RGB control and the features supported by the Cooler Master AIO display. RGfanboy owns the hardware sessions so day-to-day control requires only this app and the relevant drivers. Keep idle resource use low.
 
 ## Decisions
 
@@ -91,7 +91,7 @@ The trial verified changing real PWM and RPM in response to the curve and a retu
 | Live CLI zone inventory | Direct mode exposed `JAF` and `JARGB 1` through `JARGB 3`. All four reported zero configured LEDs and a maximum of 240 per zone. The maximum is a controller capability. |
 | Live write guard | `rgb set JAF 102030` exited with an explicit zero-LED error before sending a colour update. |
 | Colour command integration | A simulated SDK server confirmed the CLI sent the requested RGB bytes for only the named zone. A server rejection and a mismatched colour readback both returned an error. |
-| Live JAF colour commands | An isolated OpenRGB session temporarily configured one LED on JAF. Four RgFanboy commands alternated `#600000` and `#000060` every four seconds, and OpenRGB returned the requested colour value each time. The test returned all four zones to their initial zero configured LEDs and closed the test server. |
+| Live JAF colour commands | An isolated OpenRGB session temporarily configured one LED on JAF. Four RGfanboy commands alternated `#600000` and `#000060` every four seconds, and OpenRGB returned the requested colour value each time. The test returned all four zones to their initial zero configured LEDs and closed the test server. |
 | Physical JAF response | The operator observed the three Lian Li side fans, rear fan and case light strip change colour together. The group started dark and stayed blue when the test reset the configured LED count to zero. The operator confirmed the group went dark again after applying `#000000` before restoring the count. |
 | JARGB sweep | OpenRGB returned the expected colour for a one-LED command on each of `JARGB 1` (green), `JARGB 2` (amber) and `JARGB 3` (purple). Each zone count returned to zero after testing. The operator observed the Cooler Master radiator fans and the ring around the AIO display turn purple and retain that colour. No physical mapping was established for JARGB 1 or JARGB 2. |
 | JARGB 3 restoration | The radiator fans and AIO ring started dark. OpenRGB confirmed `#000000` on JARGB 3, then all zone counts returned to zero and the test server closed. The operator confirmed that the radiator fans and ring went dark again. |
@@ -132,7 +132,7 @@ The dark desktop and a compact layout were checked at 125% scaling. Light, high-
 
 ## Profiles, automation and system tray
 
-**v0.7.0 — Profiles, automation and system tray (complete).** Store versioned JSON per Windows user. A profile includes curve points, one lighting header and colour, an AIO source, and a routine. Loading a profile populates the controls. Running it can start monitoring, apply the saved colour, run the case fan curve or send AIO telemetry. The startup selection runs the saved routine when RgFanboy opens.
+**v0.7.0 — Profiles, automation and system tray (complete).** Store versioned JSON per Windows user. A profile includes curve points, one lighting header and colour, an AIO source, and a routine. Loading a profile populates the controls. Running it can start monitoring, apply the saved colour, run the case fan curve or send AIO telemetry. The startup selection runs the saved routine when RGfanboy opens.
 
 The standard-user window uses the Windows notification area for Show, Stop and Exit. Hiding keeps the user's active session running. Tray Exit and normal window close share the same cancellation path. Administrator windows keep the hardware controls visible. [Windows notification-area API](https://learn.microsoft.com/en-us/windows/win32/shell/notification-area)
 
@@ -192,7 +192,7 @@ On 2 December 2026, the target PC ran live monitoring, CPU AIO display output an
 
 ## Stable portable release
 
-**v1.0.0** uses the product name RGfanBoy. Windows opens `RGfanBoy.exe` with administrator privileges using its embedded `requireAdministrator` manifest. The NSIS portable setup runs as the invoking user and extracts to an empty folder. The setup bundles the x64 .NET and Windows App SDK runtimes, including the app's compiled XAML and PRI files. The signed PawnIO driver remains a separate one-time prerequisite for motherboard access. Profiles continue to use the existing Windows user directory. [Windows UAC manifests](https://learn.microsoft.com/en-us/windows/win32/secbp/running-with-administrator-privileges) · [Self-contained Windows App SDK deployment](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/self-contained-deploy/deploy-self-contained-apps)
+**v1.0.0** uses the product name RGfanboy. Windows opens `RGfanboy.exe` with administrator privileges using its embedded `requireAdministrator` manifest. The NSIS portable setup runs as the invoking user and extracts to an empty folder. The setup bundles the x64 .NET and Windows App SDK runtimes, including the app's compiled XAML and PRI files. The signed PawnIO driver remains a separate one-time prerequisite for motherboard access. Profiles continue to use the existing Windows user directory. [Windows UAC manifests](https://learn.microsoft.com/en-us/windows/win32/secbp/running-with-administrator-privileges) · [Self-contained Windows App SDK deployment](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/self-contained-deploy/deploy-self-contained-apps)
 
 The local Windows 11 release check compared all 485 extracted files against the staged build, confirmed both embedded execution levels, and verified an ordinary shell launch with Windows elevation. The app loaded .NET and WinUI from the extracted folder, read the PawnIO tachometer, detected MSI lighting and sent live CPU telemetry to the cooler. The elevated window hid to the notification area and restored through a callback from the standard Windows session. All 155 automated checks passed.
 

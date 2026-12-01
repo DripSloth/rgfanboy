@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.Versioning;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record RgbCommandOptions(string? Zone, uint Colour)
 {

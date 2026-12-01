@@ -1,4 +1,4 @@
-using RgFanboy.Discovery;
+using RGfanboy.Discovery;
 
 internal static class DisplayTests
 {

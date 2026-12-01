@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal enum ProfileDisplaySource { Gpu, Hwinfo, PawnIo }
 internal enum ProfileRoutine { LoadOnly, Monitor, Lighting, FanCurve, Display }
@@ -131,7 +131,7 @@ internal sealed class DesktopProfileStore(string directory)
         }
         catch (IOException error) when ((error.HResult & 0xFFFF) is 32 or 33)
         {
-            throw new InvalidOperationException("Another RgFanboy window is saving profiles. Try again shortly.", error);
+            throw new InvalidOperationException("Another RGfanboy window is saving profiles. Try again shortly.", error);
         }
     }
 

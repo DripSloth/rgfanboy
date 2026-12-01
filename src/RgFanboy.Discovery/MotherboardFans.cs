@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 [SupportedOSPlatform("windows")]
 internal sealed class MotherboardFans : IDisposable

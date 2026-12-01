@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 [SupportedOSPlatform("windows")]
 internal static class FanCommands
@@ -48,11 +48,11 @@ internal static class FanCommands
         if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
             throw new InvalidOperationException("Motherboard fan commands require administrator access.");
 
-        using var session = new Mutex(false, @"Global\RgFanboy.Ms7E62.Fans");
+        using var session = new Mutex(false, @"Global\RGfanboy.Ms7E62.Fans");
         try
         {
             if (!session.WaitOne(0))
-                throw new InvalidOperationException("Another RgFanboy motherboard fan session is active.");
+                throw new InvalidOperationException("Another RGfanboy motherboard fan session is active.");
         }
         catch (AbandonedMutexException)
         {

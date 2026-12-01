@@ -1,4 +1,4 @@
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record AioDisplayInfo(ushort Version, ushort UsagePage, ushort Usage, ushort InputLength,
     ushort OutputLength, ushort FeatureLength)

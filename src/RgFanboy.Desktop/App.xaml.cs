@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 
-namespace RgFanboy_Desktop;
+namespace RGfanboy_Desktop;
 
 public partial class App : Application
 {

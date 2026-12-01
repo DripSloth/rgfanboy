@@ -1,4 +1,4 @@
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed class MsiLightingReport
 {

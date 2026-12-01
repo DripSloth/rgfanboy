@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record FanCommandOptions(
     int? Duty, int Seconds, string? CurvePath = null, int? CurveCount = null, bool CheckCurve = false)

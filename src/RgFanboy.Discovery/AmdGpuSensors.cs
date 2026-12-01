@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed class AmdGpuSensors : IDisposable
 {

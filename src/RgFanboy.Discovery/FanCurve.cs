@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed class FanCurve
 {

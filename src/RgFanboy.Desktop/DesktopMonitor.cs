@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using RgFanboy.Discovery;
+using RGfanboy.Discovery;
 
-namespace RgFanboy_Desktop;
+namespace RGfanboy_Desktop;
 
 internal sealed record MonitorSample(GpuReading? Gpu, double? CpuCelsius, double? CaseRpm,
     double? CpuFanRpm, string BoardSource, string? GpuError);
@@ -19,7 +19,7 @@ internal sealed class DesktopMonitor(bool directBoard) : IDisposable
         lock (boardGate)
         {
             if (!directBoard)
-                throw new InvalidOperationException("Restart RgFanboy as administrator for direct motherboard access.");
+                throw new InvalidOperationException("Restart RGfanboy as administrator for direct motherboard access.");
             if (board is not null)
                 return board;
             if (!MotherboardFans.PawnIoInstalled)

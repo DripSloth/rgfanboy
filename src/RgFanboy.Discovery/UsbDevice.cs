@@ -1,4 +1,4 @@
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record UsbDevice(string HardwareId, string Service, string Description)
 {

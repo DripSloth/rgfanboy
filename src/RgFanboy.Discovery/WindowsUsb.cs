@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal static class WindowsUsb
 {

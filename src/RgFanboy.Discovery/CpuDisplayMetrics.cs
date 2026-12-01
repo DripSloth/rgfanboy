@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal readonly record struct CpuTimes(long Idle, long Kernel, long User);
 

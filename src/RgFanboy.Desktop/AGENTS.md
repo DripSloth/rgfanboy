@@ -1,4 +1,4 @@
-# RgFanboy desktop
+# RGfanboy desktop
 
 - This project uses WinUI 3 and the Windows App SDK. Build the unpackaged x64 executable and launch it directly from the build output.
 - Reuse the Discovery project for hardware access and validation. Keep the UI responsive and wait for the existing restoration path when stopping a fan override.

@@ -4,7 +4,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
 
-namespace RgFanboy_Desktop;
+namespace RGfanboy_Desktop;
 
 public sealed partial class MainWindow : Window
 {

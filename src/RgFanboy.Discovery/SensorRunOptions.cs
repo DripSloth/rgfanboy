@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record SensorRunOptions(bool Watch, int? SampleCount, bool IncludeBoard = false)
 {

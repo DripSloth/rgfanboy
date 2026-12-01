@@ -1,7 +1,7 @@
 using System.IO.MemoryMappedFiles;
 using System.Runtime.Versioning;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 [SupportedOSPlatform("windows")]
 internal static class HwinfoSensors

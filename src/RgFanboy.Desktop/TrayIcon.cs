@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace RgFanboy_Desktop;
+namespace RGfanboy_Desktop;
 
 internal sealed class TrayIcon : IDisposable
 {
@@ -53,7 +53,7 @@ internal sealed class TrayIcon : IDisposable
             Flags = 0x01 | 0x02 | 0x04 | 0x80, // Message, icon, tip and standard tooltip.
             Callback = CallbackMessage,
             Icon = image,
-            Tip = "RGfanBoy",
+            Tip = "RGfanboy",
             Info = "",
             InfoTitle = "",
             Version = 4
@@ -108,7 +108,7 @@ internal sealed class TrayIcon : IDisposable
             return;
         try
         {
-            AppendMenuW(menu, 0, OpenCommand, "&Show RGfanBoy");
+            AppendMenuW(menu, 0, OpenCommand, "&Show RGfanboy");
             AppendMenuW(menu, canStop() ? 0u : 1u, StopCommand, "S&top hardware operations");
             AppendMenuW(menu, 0x0800, 0, null);
             AppendMenuW(menu, 0, ExitCommand, "&Exit");

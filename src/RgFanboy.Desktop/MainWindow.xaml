@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Window x:Class="RgFanboy_Desktop.MainWindow"
+<Window x:Class="RGfanboy_Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:RgFanboy_Desktop"
-        Title="RGfanBoy">
+        xmlns:local="using:RGfanboy_Desktop"
+        Title="RGfanboy">
     <Window.SystemBackdrop>
         <MicaBackdrop/>
     </Window.SystemBackdrop>
@@ -12,14 +12,14 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TitleBar x:Name="AppTitleBar" Title="RGfanBoy">
+        <TitleBar x:Name="AppTitleBar" Title="RGfanboy">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="Assets/AppIcon.ico"/>
             </TitleBar.IconSource>
             <TitleBar.RightHeader>
                 <StackPanel x:Name="ResourceReadout" Orientation="Horizontal" Spacing="10" Margin="8,0,12,0"
                             VerticalAlignment="Center"
-                            ToolTipService.ToolTip="RGfanBoy process only. CPU is a share of total system capacity. RAM is the current working set.">
+                            ToolTipService.ToolTip="RGfanboy process only. CPU is a share of total system capacity. RAM is the current working set.">
                     <TextBlock x:Name="ProcessCpu" Text="CPU —" MinWidth="68" TextAlignment="Right"
                                Style="{ThemeResource CaptionTextBlockStyle}" FontFamily="Bahnschrift"/>
                     <TextBlock x:Name="ProcessMemory" Text="RAM —" MinWidth="92" TextAlignment="Right"

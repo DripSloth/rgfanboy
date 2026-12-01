@@ -1,4 +1,4 @@
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal readonly record struct FanSample(float? Duty, float? Rpm)
 {

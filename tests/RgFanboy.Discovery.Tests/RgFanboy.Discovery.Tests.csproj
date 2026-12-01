@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/RgFanboy.Discovery/RgFanboy.Discovery.csproj" />
+    <ProjectReference Include="../../src/RGfanboy.Discovery/RGfanboy.Discovery.csproj" />
   </ItemGroup>
 </Project>

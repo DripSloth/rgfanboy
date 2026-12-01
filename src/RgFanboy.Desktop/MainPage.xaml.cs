@@ -6,11 +6,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using RgFanboy.Discovery;
+using RGfanboy.Discovery;
 using Windows.Foundation;
 using Windows.System;
 
-namespace RgFanboy_Desktop;
+namespace RGfanboy_Desktop;
 
 public sealed partial class MainPage : Page
 {
@@ -871,7 +871,7 @@ public sealed partial class MainPage : Page
         {
             ProfileDisplaySource.Gpu => "Uses Radeon edge temperature and GPU fan RPM. The load bar and clock show CPU activity.",
             ProfileDisplaySource.PawnIo when !pawnIoInstalled => "Install the signed PawnIO driver for CPU package temperature and CPU fan RPM.",
-            ProfileDisplaySource.PawnIo when !elevated => "Launch RGfanBoy.exe to grant administrator access for direct CPU readings.",
+            ProfileDisplaySource.PawnIo when !elevated => "Launch RGfanboy.exe to grant administrator access for direct CPU readings.",
             ProfileDisplaySource.PawnIo => "Reads CPU package temperature and CPU fan RPM directly from the motherboard.",
             _ => "Choose which temperature and fan speed to send."
         };

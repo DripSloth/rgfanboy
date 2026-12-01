@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record HidCollection(ushort Vendor, ushort Product, ushort Version, string Name,
     ushort UsagePage, ushort Usage, ushort InputLength, ushort OutputLength, ushort FeatureLength);

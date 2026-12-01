@@ -13,8 +13,8 @@ $dotnet = Get-Command dotnet -CommandType Application -ErrorAction SilentlyConti
 if (-not $dotnet) {
     $dotnet = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
 }
-$projectDirectory = Join-Path $repo 'src\RgFanboy.Desktop'
-$project = Join-Path $projectDirectory 'RgFanboy.Desktop.csproj'
+$projectDirectory = Join-Path $repo 'src\RGfanboy.Desktop'
+$project = Join-Path $projectDirectory 'RGfanboy.Desktop.csproj'
 $version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version
 if ($version -notmatch '^\d+\.\d+\.\d+$') {
     throw 'The desktop project must declare a three-part release version.'
@@ -22,7 +22,7 @@ if ($version -notmatch '^\d+\.\d+\.\d+$') {
 $workRoot = (New-Item -ItemType Directory -Force -Path (Join-Path $projectDirectory 'obj\portable-build')).FullName
 $work = (New-Item -ItemType Directory -Path (Join-Path $workRoot ([guid]::NewGuid().ToString('N')))).FullName
 $stage = Join-Path $work 'app'
-$filename = "RGfanBoy-$version-win-x64-Portable-Setup.exe"
+$filename = "RGfanboy-$version-win-x64-Portable-Setup.exe"
 $builtInstaller = Join-Path $work $filename
 $previousTemp, $previousTmp = $env:TEMP, $env:TMP
 
@@ -36,12 +36,12 @@ try {
     & $dotnet @arguments
     if ($LASTEXITCODE -ne 0) { throw "dotnet build exited with code $LASTEXITCODE." }
 
-    foreach ($cliFile in @('RgFanboy.Discovery.exe', 'RgFanboy.Discovery.deps.json', 'RgFanboy.Discovery.runtimeconfig.json')) {
+    foreach ($cliFile in @('RGfanboy.Discovery.exe', 'RGfanboy.Discovery.deps.json', 'RGfanboy.Discovery.runtimeconfig.json')) {
         $item = Join-Path $stage $cliFile
         if (Test-Path -LiteralPath $item) { Remove-Item -LiteralPath $item }
     }
-    $requiredFiles = @('RGfanBoy.exe', 'RGfanBoy.dll', 'coreclr.dll', 'hostfxr.dll', 'Microsoft.UI.Xaml.dll',
-        'RGfanBoy.pri', 'App.xbf', 'MainWindow.xbf', 'MainPage.xbf', 'Assets\AppIcon.ico')
+    $requiredFiles = @('RGfanboy.exe', 'RGfanboy.dll', 'coreclr.dll', 'hostfxr.dll', 'Microsoft.UI.Xaml.dll',
+        'RGfanboy.pri', 'App.xbf', 'MainWindow.xbf', 'MainPage.xbf', 'Assets\AppIcon.ico')
     foreach ($required in $requiredFiles) {
         if (!(Test-Path -LiteralPath (Join-Path $stage $required) -PathType Leaf)) {
             throw "Self-contained build is missing $required."
@@ -52,10 +52,10 @@ try {
     Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $compiler) 'COPYING') -Destination (Join-Path $licenses 'NSIS-COPYING.txt')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'portable-installer\MPL-2.0.txt') -Destination $licenses
     $assets = Get-Content -LiteralPath (Join-Path $projectDirectory 'obj\project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
-    $dependencies = Get-Content -LiteralPath (Join-Path $stage 'RGfanBoy.deps.json') -Raw | ConvertFrom-Json -AsHashtable
+    $dependencies = Get-Content -LiteralPath (Join-Path $stage 'RGfanboy.deps.json') -Raw | ConvertFrom-Json -AsHashtable
     $notices = [System.Collections.Generic.List[string]]::new()
     $notices.AddRange([string[]]@(
-        'RGfanBoy uses the following third-party components.',
+        'RGfanboy uses the following third-party components.',
         'PawnIO is installed separately. AMD telemetry uses the library already installed with the graphics driver.',
         'NSIS installer source: https://sourceforge.net/projects/nsis/files/NSIS%203/',
         ''
@@ -85,23 +85,23 @@ try {
 
     $notices | Set-Content -LiteralPath (Join-Path $licenses 'Third-party.txt') -Encoding utf8
     @"
-RGfanBoy $version for Windows 11 x64
+RGfanboy $version for Windows 11 x64
 
-Open RGfanBoy.exe. Windows requests administrator access when launched
+Open RGfanboy.exe. Windows requests administrator access when launched
 from a standard session. The .NET and WinUI runtimes are in this folder.
 
 For fan control and direct CPU telemetry, install the official signed
 PawnIO driver once from https://pawnio.eu/. GPU telemetry uses the
 installed AMD graphics driver.
 
-Move the whole folder to relocate the app. Close RGfanBoy before
+Move the whole folder to relocate the app. Close RGfanboy before
 moving or removing the folder. Profiles and startup preferences are
-stored under %LOCALAPPDATA%\RgFanboy.
+stored under %LOCALAPPDATA%\RGfanboy.
 
 Third-party notices are in the Licences folder.
 "@ | Set-Content -LiteralPath (Join-Path $stage 'Read me.txt') -Encoding utf8
 
-    & $compiler /V2 /WX "/DRELEASE_VERSION=$version" "/DINSTALLER_PATH=$builtInstaller" "/DPUBLISH_DIR=$stage" (Join-Path $PSScriptRoot 'portable-installer\RGfanBoy.nsi')
+    & $compiler /V2 /WX "/DRELEASE_VERSION=$version" "/DINSTALLER_PATH=$builtInstaller" "/DPUBLISH_DIR=$stage" (Join-Path $PSScriptRoot 'portable-installer\RGfanboy.nsi')
     if ($LASTEXITCODE -ne 0) { throw "MakeNSIS exited with code $LASTEXITCODE." }
 
     $dist = (New-Item -ItemType Directory -Path (Join-Path $repo 'dist') -Force).FullName

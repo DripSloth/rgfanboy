@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record GpuReading(string Name, double? EdgeCelsius, double? HotspotCelsius, int? FanRpm)
 {

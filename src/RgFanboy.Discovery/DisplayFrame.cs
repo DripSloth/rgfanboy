@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal readonly record struct DisplayFrame(int CpuLoad, int CpuMhz, bool GpuTemperature, int Celsius, int FanRpm)
 {

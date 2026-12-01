@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 
-namespace RgFanboy.Discovery;
+namespace RGfanboy.Discovery;
 
 internal sealed record DisplayOptions(bool Info, bool UseGpu, bool UseHwinfo, int? Count)
 {
