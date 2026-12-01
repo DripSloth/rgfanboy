@@ -1,0 +1,21 @@
+# Development roadmap
+
+| Version | Milestone |
+| --- | --- |
+| v0.1.0 | Hardware discovery and read-only sensor monitoring (complete) |
+| v0.2.0 | Motherboard fan detection and manual control (complete) |
+| v0.3.0 | Custom fan curves and thermal safety mechanisms (complete) |
+| **v0.4.0** | **RGB controller integration (current, live colour verification pending)** |
+| v0.5.0 | Direct Cooler Master display communication |
+| v0.6.0 | Unified graphical interface |
+| v0.7.0 | Profiles, automation and system tray |
+| v0.8.0 | Performance optimisation |
+| v1.0.0 | Stable portable release |
+
+## Milestone order
+
+Validate hardware access before investing heavily in the graphical interface. Confirm motherboard controller compatibility and identify the cooler's actual USB interface so the UI can be designed around verified capabilities. Review dependency licences before adopting hardware-access libraries. Implement safe cooling fallbacks as part of the fan-curve and thermal safety milestone.
+
+Keep Windows driver signing, Memory Integrity and other Windows security protections enabled when evaluating and implementing hardware access.
+
+Read-only discovery verified live CPU temperature, motherboard tachometers and GPU metrics. Manual and curve testing verified EZ-Connect speed changes and restoration. Keep the hardware inventory, verified findings and open questions in the [project brief](project-brief.md).

@@ -1,0 +1,116 @@
+# Project brief
+
+## Goal
+
+Build one lightweight Windows 11 desktop app for custom fan curves, RGB control and the features supported by the Cooler Master AIO display. Keep idle resource use low.
+
+## Decisions
+
+- Use C#. The UI framework and hardware-access libraries are open decisions.
+- Keep hardware access separate from the UI and fan-curve logic so the logic can be tested without the target PC.
+- Use an x64 .NET 10 console tool for snapshots, foreground monitoring, fan control and motherboard lighting. Hardware providers sit behind the console entry point. See the [build and run commands](../README.md).
+- Use Windows Configuration Manager for present USB metadata and evaluate the installed AMD ADLX driver library locally for GPU readings. Any external release that includes ADLX integration needs a distribution review under the [AMD ADLX SDK licence](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX/blob/main/ADLX%20SDK%20License%20Agreement.pdf), including its object-code distribution and end-user licence provisions. The prototype uses the system copy of the DLL.
+- Watch mode requests one ADLX tracking session, reads the latest buffered GPU metrics about every two seconds and balances the tracking request when it exits. It leaves the driver sampling interval and history settings alone. [AMD GPU metrics history API](https://gpuopen.com/manuals/adlx/adlx-sdk-references/adlx-interfaces/performance-monitoring/iadlxperformancemonitoringservices/getgpumetricshistory/)
+- Use HWiNFO64 Shared Memory Support as an optional discovery source for CPU temperature and motherboard RPM. The CLI reads the producer's current snapshot and preserves the original channel labels. HWiNFO runs separately with its own licence and driver. The project contains its reader only. [Shared-memory format reference](https://github.com/templarfelix/hwinfo-mcp/blob/8fa8edcc45a7426e484d57b2aeb1ddf8c6781610/internal/hwinfo/layout.go) · [HWiNFO licensing](https://www.hwinfo.com/licenses/)
+- Use LibreHardwareMonitorLib `0.9.7-pre759` for direct MSI motherboard fan access through the official signed PawnIO driver. This revision saves and restores the NCT6687D-R's original manual-mode bit and command value. The stable `0.9.6` source does not reliably restore that bit. The NuGet library is MPL-2.0. The driver is a separate prerequisite. [Pinned controller implementation](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/54f40220155b83bc0e30698b3f22e8dd966e3549/LibreHardwareMonitorLib/Hardware/Motherboard/Lpc/Nct677X.cs#L1449-L1531) · [Library licence](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/54f40220155b83bc0e30698b3f22e8dd966e3549/LICENSE) · [PawnIO editions](https://pawnio.eu/)
+- Read the 7800X3D's `Core (Tctl/Tdie)` directly for curve control. The pinned library can retain its previous value when the PCI bus lock is unavailable. The reader clears the sensor history and requires a new history entry within each poll. [Pinned CPU implementation](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/54f40220155b83bc0e30698b3f22e8dd966e3549/LibreHardwareMonitorLib/Hardware/Cpu/Amd17Cpu.cs)
+
+## Target hardware
+
+| Component | Reported configuration |
+| --- | --- |
+| Motherboard | MSI MAG B850 TOMAHAWK MAX WIFI |
+| CPU | AMD Ryzen 7 7800X3D |
+| GPU | AMD Radeon RX 7800 XT |
+| Case | Lian Li V100R with three side fans and one rear fan |
+| AIO | Cooler Master MasterLiquid Core Nex Digital 360 ARGB with three top radiator fans and a USB-connected display |
+| Case fan and lighting harness | Connected via the MSI EZ Conn breakout |
+
+## First milestone
+
+**v0.1.0 — Hardware discovery and read-only sensor monitoring (complete).** Discovery used read-only app interfaces with the BIOS in charge of the fans. See the [development roadmap](roadmap.md) for the milestone sequence.
+
+Identify the AIO's USB device, the available temperature and RPM readings, and candidate interfaces for PWM, ARGB and the display. Record evidence from the target PC and any checks still pending. Track device and sensor visibility, readable values and verified control capability as distinct findings.
+
+### Verified findings
+
+Checked on 1 December 2026 on Windows 11 build `26300.10075`. Firmware and Windows identify the MSI MAG B850 TOMAHAWK MAX WIFI (MS-7E62, BIOS `2.A66`), Ryzen 7 7800X3D and Radeon RX 7800 XT.
+
+| Area | Observed on the target PC |
+| --- | --- |
+| AIO display visibility | `USB\VID_2516&PID_0234` reported `MLQ-Core-Nex-Digital-WH` and used the Windows `HidUsb` service. Windows exposed a HID collection with usage page `0x00FF`, usage `0x0001`. |
+| MSI lighting visibility | `USB\VID_0DB0&PID_0076` reported `MYSTIC LIGHT` and used `HidUsb`. Its HID collection reported usage page `0xFF00`, usage `0x0001`. |
+| GPU readings | The installed ADLX library (`1.5.0.124`) reported 43 °C edge, 55 °C hotspot and 0 RPM on the RX 7800 XT in one snapshot. The integrated Radeon reported 35 °C edge with hotspot and RPM unavailable. |
+| Live GPU monitoring | Watch mode reported changing temperatures on both GPUs and both zero and nonzero RPM on the RX 7800 XT. A 10-sample run took 20.15 seconds, used 125 ms of process CPU time and reached 31 MiB sampled working set. Those figures cover only the CLI process. Ctrl+C ended a separate isolated console run with exit code 0. |
+| CPU and motherboard tachometers | The publisher-signed HWiNFO64 Portable `8.60-6120` export (SM2 format `2.1`) reported `CPU (Tctl/Tdie)` at 48.25 °C in one CLI snapshot. Under the MSI MS-7E62 sensor group labelled `Nuvoton NCT6687D`, the same snapshot reported `CPU` at 940 RPM, `PUMP SYS1` at 2,371 RPM and `EZ Conn` at 991 RPM. Additional channel labels returned zero. The non-elevated CLI read the export in the same Windows session. |
+| Live CPU and motherboard monitoring | Four consecutive combined samples reported 48–54.88 °C for `CPU (Tctl/Tdie)`, 1,072–1,148 RPM for `CPU`, 2,479–2,625 RPM for `PUMP SYS1` and 1,119–1,242 RPM for `EZ Conn`. When the producer closed during an earlier run, the CLI reported that shared memory was unavailable and exited with status 1. |
+| Windows sensor queries | `root/wmi:MSAcpi_ThermalZoneTemperature` returned `Not supported`. `root/cimv2:Win32_Fan` returned zero instances. The Thermal Zone Information performance counter could be listed, but sampling returned `0x800007D1`. The `MSI_BiosSetting` and `AMD_ACPI` WMI classes listed only `Active` and `InstanceName` as instance properties. |
+| AMD CPU telemetry components | AMD-signed `CPUMetricsServer.exe` is installed with Adrenalin and Windows reported the `AMDRyzenMasterDriverV32` driver running. No CPU reading was verified through these components. |
+| Security during testing | Windows reported that virtualisation-based security was running and Memory Integrity was off. The project made no security configuration changes. Compatibility with Memory Integrity enabled remains to be verified. [Microsoft Device Guard status values](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity) |
+| Control capability | Discovery did not issue control commands. Independent PWM and ARGB groups and display commands remain unverified. |
+
+## Motherboard fan control
+
+**v0.2.0 — Motherboard fan detection and manual control (complete).** The direct probe detected a Nuvoton NCT6687D-R on the MSI MS-7E62 through the existing signed PawnIO driver. Elevation was required for controller access. It reported 58% and 1,061 RPM for EZ-Connect, 37% and 971 RPM for CPU Fan, and 74% and 2,424 RPM for Pump Fan in one snapshot. System fan channels reported duty but zero RPM.
+
+The manual command targets the EZ-Connect duty and tachometer pair. It allows a timed increase, then requests original controller settings and polls for the duty to return near baseline. The CPU, pump, chipset and system channels appear in the listing for telemetry.
+
+| Live EZ-Connect test on 1 December 2026 | Duty | Tachometer |
+| --- | ---: | ---: |
+| Before the override | 60% | 1,088 RPM |
+| End of an eight-second manual hold | 100% | 1,801 RPM |
+| Restoration check at command exit | 66% | 1,219 RPM |
+| Independent read about four seconds later | 58% | 1,077 RPM |
+
+The successful command took 26.3 seconds including restoration checks. An earlier three-second restoration check read 96% before duty fell further, so the CLI now polls for up to a minute. The live test verified the physical speed response and return near the initial output. The mapping from this single tachometer to each physical fan still needs inspection. Memory Integrity was already off on the test PC, so enabled-state compatibility remains open.
+
+## Custom fan curves and thermal safety
+
+**v0.3.0 — Custom fan curves and thermal safety mechanisms (complete).** The optional foreground run evaluates a validated JSON curve about every two seconds using fresh CPU Tctl/Tdie samples. It increases only the verified EZ-Connect output. Lower demand releases the hardware to the BIOS before a new override can start.
+
+AMD specifies an 89 °C Tjmax for the Ryzen 7 7800X3D. The app uses an 80 °C full-duty threshold and 75 °C reset as a local policy for case airflow. Missing temperature, invalid tachometer or failed duty verification ends the run and requests restoration if a hold was active. Restoration remains best effort if the process is forcibly terminated or the driver hangs. [AMD processor specifications](https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-7-7800x3d.html)
+
+An elevated telemetry probe on 1 December 2026 measured four fresh CPU readings from 53.25–59 °C through the existing PawnIO driver. The four-update freshness check took 2.6–21.1 ms per sample in that probe.
+
+| Live six-sample curve test on 1 December 2026 | Duty | Tachometer |
+| --- | ---: | ---: |
+| Independent baseline | 59% | 1,095 RPM |
+| First verified curve override at 50.38 °C | 90% | 1,678 RPM |
+| Highest verified curve override at 70.5 °C | 99% | 1,818 RPM |
+| Independent reading after restoration | 61% | 1,134 RPM |
+
+The trial verified changing real PWM and RPM in response to the curve and a return near the original output. A separate active-override Ctrl+C test returned exit code 0 after 12.1 seconds. An independent read showed 64% duty both before and after cancellation, with 1,143 RPM before and 1,196 RPM after. The emergency threshold, lost telemetry, stalled tachometer and failed readback were tested with simulated readings.
+
+## Motherboard lighting
+
+**v0.4.0 — RGB controller integration (current).** Use OpenRGB 1.1 as a separately installed or portable GPL-2.0 application. RgFanboy uses the SDK v6 protocol over IPv4 loopback. OpenRGB handles HID access and stays outside the RgFanboy distribution. The CLI lists the four target headers and can set a solid colour on an explicitly configured Direct-mode zone. It sends a zone LED update and checks OpenRGB's returned colour buffer. [OpenRGB releases](https://openrgb.org/releases.html) · [SDK protocol](https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/8e16de2/Documentation/OpenRGBSDK.md) · [MS-7E62 controller support](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3210)
+
+| Check on 1 December 2026 | Result |
+| --- | --- |
+| Live MSI controller and backend | Portable OpenRGB 1.1 identified `MSI MYSTIC LIGHT` through USB HID `0DB0:0076` on the MS-7E62 using a standard Windows account. The isolated server listened only on `127.0.0.1:6742`. OpenRGB sent its normal controller setup during detection. |
+| Live CLI zone inventory | Direct mode exposed `JAF` and `JARGB 1` through `JARGB 3`. All four reported zero configured LEDs and a maximum of 240 per zone. The maximum is a controller capability. |
+| Live write guard | `rgb set JAF 102030` exited with an explicit zero-LED error before sending a colour update. |
+| Colour command integration | A simulated SDK server confirmed the CLI sent the requested RGB bytes for only the named zone. A server rejection and a mismatched colour readback both returned an error. |
+
+The 761-byte OpenRGB driver can resend cached data for all headers when updating one zone. The SDK confirmation reflects the server's colour buffer. Physical output, original firmware lighting restoration and independence between the connected groups require an observed test after the actual LED counts are configured. The reported EZ Conn routing suggests JAF for the case lighting. Verify that mapping, the connections for the radiator fans and any case strip, and whether the harness mirrors or chains the LEDs. [Pinned OpenRGB driver](https://github.com/CalcProgrammer1/OpenRGB/blob/8e16de2/Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp)
+
+## Candidate interfaces
+
+| Area | Candidate and evidence |
+| --- | --- |
+| Motherboard PWM | MSI documents BIOS Hardware Monitor and the `CPU_FAN1`, `PUMP_SYS1` and `SYS_FAN1–6` headers. Its EZ Conn V2 `JAF_2` pinout exposes tachometer and speed-control lines. The direct Windows backend verified manual control of EZ-Connect. The mapping to physical fan groups and control of the other channels remain open. [MSI manual](https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf#page=46) |
+| Case ARGB | MSI documents an ARGB data line on `JAF_2` and separate `JARGB_V2` headers. OpenRGB lists JAF and three JARGB zones through Mystic Light HID. The physical groups and lighting output still need verification. [MSI manual](https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf#page=48) |
+| AIO display | The enumerated USB HID interface is a candidate. Cooler Master documents MasterCTRL support for selecting displayed system data. Direct HID commands and supported display fields still need verification. [Cooler Master product page](https://www.coolermaster.com/en-au/products/masterliquid-core-nex-digital-series.html) |
+| CPU telemetry | AMD documents CPU temperature in Adrenalin's performance metrics, which could serve as a reference reading. Its Ryzen Master Monitoring SDK is a candidate for read-only integration. Check SDK compatibility, driver requirements and licence terms before adopting it. [Adrenalin performance metrics](https://www.amd.com/en/resources/support-articles/faqs/DH3-038.html) · [AMD monitoring SDK](https://www.amd.com/en/developer/ryzen-master-monitoring-sdk.html) |
+
+## Assumptions
+
+- The case layout, fan counts and EZ Conn breakout routing come from the supplied configuration. The physical fan or group behind each reported tachometer label still needs a wiring check. A zero reading alone does not establish whether a header is unused or a fan is stopped.
+
+## Open questions
+
+- Does the verified direct CPU and motherboard path remain compatible with Memory Integrity enabled?
+- Which physical fans, pump and groups correspond to the reported tachometer labels?
+- Which features does the AIO HID interface support?
+- How is the fan and lighting harness wired? Verify the LED counts, physical fan and lighting groups, and which PWM and ARGB outputs can be controlled independently.
+- What is the sustained resource cost of combined CPU, motherboard and GPU monitoring, including the HWiNFO process?

@@ -1,0 +1,6 @@
+[
+  { "temperatureC": 35, "dutyPercent": 50 },
+  { "temperatureC": 50, "dutyPercent": 75 },
+  { "temperatureC": 65, "dutyPercent": 95 },
+  { "temperatureC": 78, "dutyPercent": 100 }
+]
