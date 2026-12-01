@@ -29,6 +29,7 @@ public sealed partial class MainPage : Page
     private int metricColumns = 3;
 
     internal event Action? ReadyToClose;
+    internal event Action? HideToTrayRequested;
     internal bool IsElevated => elevated;
 
     public MainPage()
@@ -57,6 +58,11 @@ public sealed partial class MainPage : Page
     }
 
     internal void SetOwner(WindowId id) => ownerId = id;
+
+    internal void SetTrayAvailability(bool available) =>
+        HideToTrayButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+
+    private void HideToTrayClicked(object sender, RoutedEventArgs args) => HideToTrayRequested?.Invoke();
 
     internal void ReleaseGpu()
     {
@@ -102,7 +108,8 @@ public sealed partial class MainPage : Page
     private async void FirstRead(object sender, RoutedEventArgs args)
     {
         Loaded -= FirstRead;
-        await ReadMonitor(live: false);
+        if (!await TryStartProfile())
+            await ReadMonitor(live: false);
     }
 
     private void OnNavigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -113,6 +120,9 @@ public sealed partial class MainPage : Page
         CoolingView.Visibility = item.Tag as string == "cooling" ? Visibility.Visible : Visibility.Collapsed;
         LightingView.Visibility = item.Tag as string == "lighting" ? Visibility.Visible : Visibility.Collapsed;
         DisplayView.Visibility = item.Tag as string == "display" ? Visibility.Visible : Visibility.Collapsed;
+        ProfilesView.Visibility = item.Tag as string == "profiles" ? Visibility.Visible : Visibility.Collapsed;
+        if (ProfilesView.Visibility == Visibility.Visible)
+            RefreshProfiles();
     }
 
     private async Task RunOperation(string name, Action<CancellationToken> work, string completed)
@@ -175,10 +185,10 @@ public sealed partial class MainPage : Page
 
     private void StopClicked(object sender, RoutedEventArgs args) => RequestStop();
 
-    private bool CanStop => activeOperation?.IsCancellationRequested == false &&
+    internal bool CanStop => activeOperation?.IsCancellationRequested == false &&
         operationName is "Monitoring every two seconds" or "Running fan curve" or "Holding fan boost" or "Sending display telemetry";
 
-    private void RequestStop()
+    internal void RequestStop()
     {
         if (!CanStop)
             return;
@@ -219,6 +229,7 @@ public sealed partial class MainPage : Page
             (DisplaySource.SelectedIndex != 2 || elevated);
         StopButton.IsEnabled = CanStop;
         BusyProgress.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        UpdateProfileControls();
     }
 
     private async void ReadNowClicked(object sender, RoutedEventArgs args) => await ReadMonitor(live: false);
@@ -316,7 +327,9 @@ public sealed partial class MainPage : Page
         {
             try
             {
-                using var process = Process.Start(new ProcessStartInfo(executable) { UseShellExecute = true, Verb = "runas" });
+                var launch = new ProcessStartInfo(executable) { UseShellExecute = true, Verb = "runas" };
+                launch.ArgumentList.Add("--load-startup-only");
+                using var process = Process.Start(launch);
                 if (process is null)
                     throw new InvalidOperationException("Windows did not open the administrator window.");
             }
@@ -358,8 +371,15 @@ public sealed partial class MainPage : Page
             "Boost complete · BIOS duty restored");
     }
 
-    private async void StartCurveClicked(object sender, RoutedEventArgs args)
+    private async void StartCurveClicked(object sender, RoutedEventArgs args) => await StartCurve();
+
+    private async Task StartCurve()
     {
+        if (!elevated)
+        {
+            ShowError("Administrator access required", "Open the administrator window to run the case fan curve.");
+            return;
+        }
         if (previewCurve is not FanCurve curve)
             return;
         await RunOperation("Running fan curve", token =>
@@ -576,7 +596,9 @@ public sealed partial class MainPage : Page
             RgbStatus.Text = "Controller unavailable · check that OpenRGB is running and zone counts are configured.";
     }
 
-    private async void SetRgbClicked(object sender, RoutedEventArgs args)
+    private async void SetRgbClicked(object sender, RoutedEventArgs args) => await ApplyColour();
+
+    private async Task ApplyColour()
     {
         if (RgbOptions() is not { Zone: { } zone } options)
             return;
@@ -609,11 +631,18 @@ public sealed partial class MainPage : Page
             DisplayStatus.Text = "USB display unavailable";
     }
 
-    private async void StartDisplayClicked(object sender, RoutedEventArgs args)
+    private async void StartDisplayClicked(object sender, RoutedEventArgs args) => await StartDisplay();
+
+    private async Task StartDisplay()
     {
         int source = DisplaySource.SelectedIndex;
-        if (source is < 0 or > 2 || source == 2 && !elevated)
+        if (source is < 0 or > 2)
             return;
+        if (source == 2 && !elevated)
+        {
+            ShowError("Administrator access required", "Open the administrator window to send direct CPU telemetry.");
+            return;
+        }
         await RunOperation("Sending display telemetry", token =>
             DisplayCommands.Stream(new(false, source == 0, source == 1, null),
                 () => Post(() => DisplayStatus.Text = "Sending a frame about every two seconds"),

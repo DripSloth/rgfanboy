@@ -103,6 +103,7 @@ Console.WriteLine("54 discovery and fan-control checks passed.");
 CurveTests.Run();
 RgbTests.Run();
 DisplayTests.Run();
+ProfileTests.Run();
 
 static void Equal<T>(T expected, T actual)
 {

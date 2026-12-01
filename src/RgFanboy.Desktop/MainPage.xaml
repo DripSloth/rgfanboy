@@ -59,6 +59,7 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="AIO display" Tag="display" Icon="Video"/>
+                <NavigationViewItem Content="Profiles" Tag="profiles" Icon="Save"/>
             </NavigationView.MenuItems>
 
             <Grid>
@@ -291,6 +292,67 @@
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
+                <ScrollViewer x:Name="ProfilesView" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Profiles" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock Text="Save a fan curve, lighting colour and AIO source to use together." Style="{StaticResource Muted}"/>
+                        </StackPanel>
+
+                        <Grid x:Name="ProfileLayout" ColumnSpacing="14" RowSpacing="14" SizeChanged="ProfileLayoutResized">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                        <Border Style="{StaticResource Surface}">
+                            <StackPanel Spacing="13">
+                                <TextBlock Text="Saved profiles" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBlock x:Name="ProfileLibraryText" Text="No profiles saved yet." Style="{StaticResource Muted}"/>
+                                <ComboBox x:Name="SavedProfiles" Header="Profile" SelectionChanged="SelectedProfileChanged"
+                                          AutomationProperties.AutomationId="SavedProfiles" MaxWidth="420"/>
+                                <CommandBar x:Name="ProfileActions" DefaultLabelPosition="Right" IsOpen="False">
+                                    <AppBarButton x:Name="LoadProfileButton" Label="Load settings" Icon="OpenFile" Click="LoadProfileClicked"/>
+                                    <AppBarButton x:Name="RunProfileButton" Label="Run routine" Icon="Play" Click="RunProfileClicked"/>
+                                    <CommandBar.SecondaryCommands>
+                                        <AppBarButton Label="Delete profile" Icon="Delete" Click="DeleteProfileClicked"/>
+                                    </CommandBar.SecondaryCommands>
+                                </CommandBar>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="ProfileEditorCard" Grid.Row="1" Style="{StaticResource Surface}">
+                            <StackPanel Spacing="13">
+                                <TextBlock Text="Save current settings" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBox x:Name="ProfileName" Header="Profile name" MaxLength="60" MaxWidth="420"
+                                         HorizontalAlignment="Left" MinWidth="220"/>
+                                <ComboBox x:Name="ProfileRoutineInput" Header="Routine" SelectedIndex="0" MaxWidth="420">
+                                    <ComboBoxItem Content="Load settings only"/>
+                                    <ComboBoxItem Content="Start live monitoring"/>
+                                    <ComboBoxItem Content="Apply lighting colour"/>
+                                    <ComboBoxItem Content="Run the case fan curve"/>
+                                    <ComboBoxItem Content="Start AIO display telemetry"/>
+                                </ComboBox>
+                                <CommandBar x:Name="SaveProfileActions" DefaultLabelPosition="Right" IsOpen="False">
+                                    <AppBarButton x:Name="SaveNewProfileButton" Label="Save new profile" Icon="Save" Click="SaveNewProfileClicked"/>
+                                    <AppBarButton x:Name="UpdateProfileButton" Label="Update selected" Icon="Edit" Click="UpdateProfileClicked"/>
+                                </CommandBar>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="ProfileStartupCard" Grid.Row="2" Style="{StaticResource Surface}">
+                            <StackPanel Spacing="13">
+                                <TextBlock Text="When RgFanboy opens" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBlock x:Name="StartupProfileText" Text="No startup profile selected." Style="{StaticResource Muted}"/>
+                                <CommandBar x:Name="StartupProfileActions" DefaultLabelPosition="Right" IsOpen="False">
+                                    <AppBarButton x:Name="SetStartupButton" Label="Use selected at launch" Icon="Accept" Click="SetStartupClicked"/>
+                                    <AppBarButton x:Name="ClearStartupButton" Label="Clear startup profile" Icon="Clear" Click="ClearStartupClicked"/>
+                                </CommandBar>
+                            </StackPanel>
+                        </Border>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </NavigationView>
 
@@ -309,8 +371,11 @@
                     <ProgressBar x:Name="BusyProgress" Height="2" IsIndeterminate="True" Visibility="Collapsed"
                                  AutomationProperties.Name="Hardware operation in progress"/>
                 </StackPanel>
-                <Button x:Name="StopButton" Grid.Column="1" Content="Stop" Click="StopClicked" IsEnabled="False"
-                        AutomationProperties.Name="Stop active operation"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="HideToTrayButton" Content="Hide to tray" Click="HideToTrayClicked" Visibility="Collapsed"/>
+                    <Button x:Name="StopButton" Content="Stop" Click="StopClicked" IsEnabled="False"
+                            AutomationProperties.Name="Stop active operation"/>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>
