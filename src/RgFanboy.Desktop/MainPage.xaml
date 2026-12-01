@@ -51,7 +51,7 @@
                         IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
                         IsTabStop="False" SelectionChanged="OnNavigate">
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="MonitorNav" Content="Monitor" Tag="monitor" Icon="View"/>
+                <NavigationViewItem x:Name="MonitorNav" Content="Home" Tag="monitor" Icon="Home"/>
                 <NavigationViewItem Content="Cooling" Tag="cooling" Icon="Repair"/>
                 <NavigationViewItem Content="Lighting" Tag="lighting">
                     <NavigationViewItem.Icon>
@@ -66,16 +66,26 @@
                 <ScrollViewer x:Name="MonitorView" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="System monitor" Style="{StaticResource TitleTextBlockStyle}"
+                            <TextBlock Text="System overview" Style="{StaticResource TitleTextBlockStyle}"
                                        AutomationProperties.HeadingLevel="Level1"/>
-                            <TextBlock x:Name="MonitorSourceText" Text="Checking available sensors…" Style="{StaticResource Muted}"/>
+                            <TextBlock x:Name="MonitorState" Text="Monitoring paused" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       AutomationProperties.LiveSetting="Polite"/>
                         </StackPanel>
 
-                        <CommandBar x:Name="MonitorActions" DefaultLabelPosition="Right" IsOpen="False" OverflowButtonVisibility="Collapsed">
-                            <AppBarButton x:Name="ReadNowButton" Icon="Refresh" Label="Refresh" Click="ReadNowClicked"/>
-                            <AppBarButton x:Name="StartMonitorButton" Icon="Play" Label="Start monitoring" Click="StartMonitorClicked"/>
+                        <CommandBar x:Name="MonitorActions" DefaultLabelPosition="Right" IsOpen="False">
+                            <AppBarButton AutomationProperties.AutomationId="HomeCooling" Icon="Repair" Label="Fan controls" Click="HomeFeatureClicked" Tag="cooling"/>
+                            <AppBarButton x:Name="HomeLighting" Label="Connect lighting" Click="HomeFeatureClicked" Tag="lighting">
+                                <AppBarButton.Icon><FontIcon Glyph="&#xE706;"/></AppBarButton.Icon>
+                            </AppBarButton>
+                            <AppBarButton x:Name="HomeDisplay" Icon="Video" Label="Start AIO display" Click="HomeFeatureClicked" Tag="display"/>
+                            <AppBarButton AutomationProperties.AutomationId="HomeProfiles" Icon="Save" Label="Profiles" Click="HomeFeatureClicked" Tag="profiles"/>
+                            <CommandBar.SecondaryCommands>
+                                <AppBarButton x:Name="StartMonitorButton" Icon="Pause" Label="Pause monitoring" Click="StartMonitorClicked"/>
+                                <AppBarButton x:Name="ReadNowButton" Icon="Refresh" Label="Read sensors once" Click="ReadNowClicked"/>
+                            </CommandBar.SecondaryCommands>
                         </CommandBar>
 
+                        <TextBlock x:Name="MonitorSourceText" Text="Checking available sensors…" Style="{StaticResource Muted}"/>
                         <Grid x:Name="MetricGrid" ColumnSpacing="12" RowSpacing="12" SizeChanged="MetricGridResized">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -146,7 +156,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <ScrollViewer x:Name="CoolingView" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="CoolingView" x:Load="False" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
                         <StackPanel Spacing="4">
                             <TextBlock Text="Cooling" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
@@ -223,17 +233,29 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <ScrollViewer x:Name="LightingView" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="LightingView" x:Load="False" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
                         <StackPanel Spacing="4">
                             <TextBlock Text="Motherboard lighting" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
-                            <TextBlock Text="OpenRGB SDK · 127.0.0.1:6742" Style="{StaticResource Muted}"/>
+                            <TextBlock Text="Control the case and radiator lighting through OpenRGB." Style="{StaticResource Muted}"/>
                         </StackPanel>
+                        <Expander x:Name="RgbSetup" Header="OpenRGB setup" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <StackPanel Spacing="12">
+                                <TextBlock Style="{StaticResource Muted}" MaxWidth="680" HorizontalAlignment="Left"
+                                           Text="Open OpenRGB, go to SDK Server and start the server on 127.0.0.1:6742. Return here and select Connect. For each group you want to control, set its LED count and select Direct mode in OpenRGB."/>
+                                <CommandBar DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed">
+                                    <AppBarButton Icon="Copy" Label="Copy startup command" Click="CopyOpenRgbCommand"/>
+                                    <AppBarButton Label="Get OpenRGB" Icon="Download" Click="DownloadOpenRgb"/>
+                                </CommandBar>
+                                <TextBlock x:Name="RgbSetupStatus" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Expander>
                         <Border Style="{StaticResource Surface}">
                             <StackPanel Spacing="14">
                                 <TextBlock Text="Header colour" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
-                                <TextBlock x:Name="RgbStatus" Text="Read the controller after starting the OpenRGB SDK server and configuring its LED counts."
-                                           Style="{StaticResource Muted}"/>
+                                <InfoBar x:Name="RgbConnection" Title="OpenRGB disconnected" Message="Start the local SDK server, then select Connect."
+                                         IsOpen="True" IsClosable="False" Severity="Informational"/>
+                                <TextBlock x:Name="RgbStatus" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
                                 <ComboBox x:Name="ZonePicker" Header="Lighting group" SelectedIndex="0" SelectionChanged="ZoneChanged" MaxWidth="390">
                                     <ComboBoxItem Content="JAF · Case fans and strip" Tag="JAF"/>
                                     <ComboBoxItem Content="JARGB 1" Tag="JARGB 1"/>
@@ -253,7 +275,7 @@
                                     </Button>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button x:Name="ReadRgbButton" Content="Read controller" Click="ReadRgbClicked"/>
+                                    <Button x:Name="ReadRgbButton" Content="Connect" Click="ReadRgbClicked"/>
                                     <Button x:Name="SetRgbButton" Content="Apply colour" Style="{StaticResource AccentButtonStyle}" Click="SetRgbClicked"/>
                                 </StackPanel>
                             </StackPanel>
@@ -261,7 +283,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <ScrollViewer x:Name="DisplayView" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="DisplayView" x:Load="False" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
                         <StackPanel Spacing="4">
                             <TextBlock Text="Cooler Master display" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
@@ -272,11 +294,12 @@
                                 <TextBlock Text="Display source" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
                                 <TextBlock x:Name="DisplayStatus" Text="Check the USB device or start a telemetry session."
                                            Style="{StaticResource Muted}"/>
-                                <ComboBox x:Name="DisplaySource" Header="Telemetry" SelectedIndex="0" SelectionChanged="DisplaySourceChanged">
-                                    <ComboBoxItem Content="GPU · AMD Adrenalin"/>
-                                    <ComboBoxItem Content="CPU · HWiNFO"/>
-                                    <ComboBoxItem x:Name="DirectDisplaySource" Content="CPU · PawnIO (administrator)"/>
+                                <ComboBox x:Name="DisplaySource" Header="Temperature and fan speed shown on the cooler" SelectedIndex="0" SelectionChanged="DisplaySourceChanged">
+                                    <ComboBoxItem Content="GPU temperature and GPU fan speed"/>
+                                    <ComboBoxItem Content="CPU temperature and CPU fan speed · HWiNFO"/>
+                                    <ComboBoxItem x:Name="DirectDisplaySource" Content="CPU temperature and CPU fan speed · PawnIO"/>
                                 </ComboBox>
+                                <TextBlock x:Name="DisplaySourceInfo" Style="{StaticResource Muted}" MaxWidth="660" HorizontalAlignment="Left"/>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button x:Name="ReadDisplayButton" Content="Check display" Click="ReadDisplayClicked"/>
                                     <Button x:Name="StartDisplayButton" Content="Start display" Style="{StaticResource AccentButtonStyle}" Click="StartDisplayClicked"/>
@@ -292,7 +315,7 @@
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
-                <ScrollViewer x:Name="ProfilesView" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="ProfilesView" x:Load="False" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="28,22,28,24" MaxWidth="1200" Spacing="22">
                         <StackPanel Spacing="4">
                             <TextBlock Text="Profiles" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
@@ -305,51 +328,51 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                        <Border Style="{StaticResource Surface}">
-                            <StackPanel Spacing="13">
-                                <TextBlock Text="Saved profiles" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
-                                <TextBlock x:Name="ProfileLibraryText" Text="No profiles saved yet." Style="{StaticResource Muted}"/>
-                                <ComboBox x:Name="SavedProfiles" Header="Profile" SelectionChanged="SelectedProfileChanged"
-                                          AutomationProperties.AutomationId="SavedProfiles" MaxWidth="420"/>
-                                <CommandBar x:Name="ProfileActions" DefaultLabelPosition="Right" IsOpen="False">
-                                    <AppBarButton x:Name="LoadProfileButton" Label="Load settings" Icon="OpenFile" Click="LoadProfileClicked"/>
-                                    <AppBarButton x:Name="RunProfileButton" Label="Run routine" Icon="Play" Click="RunProfileClicked"/>
-                                    <CommandBar.SecondaryCommands>
-                                        <AppBarButton Label="Delete profile" Icon="Delete" Click="DeleteProfileClicked"/>
-                                    </CommandBar.SecondaryCommands>
-                                </CommandBar>
-                            </StackPanel>
-                        </Border>
+                            <Border Style="{StaticResource Surface}">
+                                <StackPanel Spacing="13">
+                                    <TextBlock Text="Saved profiles" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBlock x:Name="ProfileLibraryText" Text="No profiles saved yet." Style="{StaticResource Muted}"/>
+                                    <ComboBox x:Name="SavedProfiles" Header="Profile" SelectionChanged="SelectedProfileChanged"
+                                              AutomationProperties.AutomationId="SavedProfiles" MaxWidth="420"/>
+                                    <CommandBar x:Name="ProfileActions" DefaultLabelPosition="Right" IsOpen="False">
+                                        <AppBarButton x:Name="LoadProfileButton" Label="Load settings" Icon="OpenFile" Click="LoadProfileClicked"/>
+                                        <AppBarButton x:Name="RunProfileButton" Label="Run routine" Icon="Play" Click="RunProfileClicked"/>
+                                        <CommandBar.SecondaryCommands>
+                                            <AppBarButton Label="Delete profile" Icon="Delete" Click="DeleteProfileClicked"/>
+                                        </CommandBar.SecondaryCommands>
+                                    </CommandBar>
+                                </StackPanel>
+                            </Border>
 
-                        <Border x:Name="ProfileEditorCard" Grid.Row="1" Style="{StaticResource Surface}">
-                            <StackPanel Spacing="13">
-                                <TextBlock Text="Save current settings" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
-                                <TextBox x:Name="ProfileName" Header="Profile name" MaxLength="60" MaxWidth="420"
-                                         HorizontalAlignment="Left" MinWidth="220"/>
-                                <ComboBox x:Name="ProfileRoutineInput" Header="Routine" SelectedIndex="0" MaxWidth="420">
-                                    <ComboBoxItem Content="Load settings only"/>
-                                    <ComboBoxItem Content="Start live monitoring"/>
-                                    <ComboBoxItem Content="Apply lighting colour"/>
-                                    <ComboBoxItem Content="Run the case fan curve"/>
-                                    <ComboBoxItem Content="Start AIO display telemetry"/>
-                                </ComboBox>
-                                <CommandBar x:Name="SaveProfileActions" DefaultLabelPosition="Right" IsOpen="False">
-                                    <AppBarButton x:Name="SaveNewProfileButton" Label="Save new profile" Icon="Save" Click="SaveNewProfileClicked"/>
-                                    <AppBarButton x:Name="UpdateProfileButton" Label="Update selected" Icon="Edit" Click="UpdateProfileClicked"/>
-                                </CommandBar>
-                            </StackPanel>
-                        </Border>
+                            <Border x:Name="ProfileEditorCard" Grid.Row="1" Style="{StaticResource Surface}">
+                                <StackPanel Spacing="13">
+                                    <TextBlock Text="Save current settings" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBox x:Name="ProfileName" Header="Profile name" MaxLength="60" MaxWidth="420"
+                                             HorizontalAlignment="Left" MinWidth="220"/>
+                                    <ComboBox x:Name="ProfileRoutineInput" Header="Routine" SelectedIndex="0" MaxWidth="420">
+                                        <ComboBoxItem Content="Load settings only"/>
+                                        <ComboBoxItem Content="Start live monitoring"/>
+                                        <ComboBoxItem Content="Apply lighting colour"/>
+                                        <ComboBoxItem Content="Run the case fan curve"/>
+                                        <ComboBoxItem Content="Start AIO display telemetry"/>
+                                    </ComboBox>
+                                    <CommandBar x:Name="SaveProfileActions" DefaultLabelPosition="Right" IsOpen="False">
+                                        <AppBarButton x:Name="SaveNewProfileButton" Label="Save new profile" Icon="Save" Click="SaveNewProfileClicked"/>
+                                        <AppBarButton x:Name="UpdateProfileButton" Label="Update selected" Icon="Edit" Click="UpdateProfileClicked"/>
+                                    </CommandBar>
+                                </StackPanel>
+                            </Border>
 
-                        <Border x:Name="ProfileStartupCard" Grid.Row="2" Style="{StaticResource Surface}">
-                            <StackPanel Spacing="13">
-                                <TextBlock Text="When RgFanboy opens" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
-                                <TextBlock x:Name="StartupProfileText" Text="No startup profile selected." Style="{StaticResource Muted}"/>
-                                <CommandBar x:Name="StartupProfileActions" DefaultLabelPosition="Right" IsOpen="False">
-                                    <AppBarButton x:Name="SetStartupButton" Label="Use selected at launch" Icon="Accept" Click="SetStartupClicked"/>
-                                    <AppBarButton x:Name="ClearStartupButton" Label="Clear startup profile" Icon="Clear" Click="ClearStartupClicked"/>
-                                </CommandBar>
-                            </StackPanel>
-                        </Border>
+                            <Border x:Name="ProfileStartupCard" Grid.Row="2" Style="{StaticResource Surface}">
+                                <StackPanel Spacing="13">
+                                    <TextBlock Text="When RgFanboy opens" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBlock x:Name="StartupProfileText" Text="No startup profile selected." Style="{StaticResource Muted}"/>
+                                    <CommandBar x:Name="StartupProfileActions" DefaultLabelPosition="Right" IsOpen="False">
+                                        <AppBarButton x:Name="SetStartupButton" Label="Use selected at launch" Icon="Accept" Click="SetStartupClicked"/>
+                                        <AppBarButton x:Name="ClearStartupButton" Label="Clear startup profile" Icon="Clear" Click="ClearStartupClicked"/>
+                                    </CommandBar>
+                                </StackPanel>
+                            </Border>
                         </Grid>
                     </StackPanel>
                 </ScrollViewer>
@@ -365,16 +388,12 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center" Spacing="4">
-                    <TextBlock x:Name="OperationText" Text="Ready" Style="{StaticResource Muted}"
-                               AutomationProperties.LiveSetting="Polite"/>
-                    <ProgressBar x:Name="BusyProgress" Height="2" IsIndeterminate="True" Visibility="Collapsed"
-                                 AutomationProperties.Name="Hardware operation in progress"/>
-                </StackPanel>
+                <TextBlock x:Name="OperationText" Text="Ready" Style="{StaticResource Muted}"
+                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                     <Button x:Name="HideToTrayButton" Content="Hide to tray" Click="HideToTrayClicked" Visibility="Collapsed"/>
-                    <Button x:Name="StopButton" Content="Stop" Click="StopClicked" IsEnabled="False"
-                            AutomationProperties.Name="Stop active operation"/>
+                    <Button x:Name="StopButton" Content="Stop" Click="StopClicked" Visibility="Collapsed"
+                            AutomationProperties.Name="Stop hardware operation"/>
                 </StackPanel>
             </Grid>
         </Border>

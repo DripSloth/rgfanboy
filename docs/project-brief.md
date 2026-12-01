@@ -6,7 +6,7 @@ Build one lightweight Windows 11 desktop app for custom fan curves, RGB control 
 
 ## Decisions
 
-- Use C#. Choose WinUI 3 with Windows App SDK 2.7.0 for the desktop interface. Native Windows 11 navigation, theming, accessibility and colour picking support the application's controls and day-to-day use. The unpackaged x64 preview carries the WinUI runtime locally and shares the tested C# hardware backends with the CLI. [WinUI overview](https://learn.microsoft.com/windows/apps/winui/winui3/) · [Windows App SDK release channels](https://learn.microsoft.com/windows/apps/windows-app-sdk/release-channels)
+- Use C#. Choose WinUI 3 with Windows App SDK 2.7.0 for the desktop interface. Native Windows 11 navigation, theming, accessibility and colour picking support the application's controls and day-to-day use. The unpackaged x64 app carries the WinUI runtime locally and shares the tested C# hardware backends with the CLI. [WinUI overview](https://learn.microsoft.com/windows/apps/winui/winui3/) · [Windows App SDK release channels](https://learn.microsoft.com/windows/apps/windows-app-sdk/release-channels)
 - Keep hardware access separate from the UI and fan-curve logic so the logic can be tested without the target PC.
 - Use an x64 .NET 10 console tool for snapshots, foreground monitoring, fan control, motherboard lighting and display telemetry. Hardware providers sit behind the console entry point. See the [build and run commands](../README.md).
 - Use Windows Configuration Manager for present USB metadata and evaluate the installed AMD ADLX driver library locally for GPU readings. Any external release that includes ADLX integration needs a distribution review under the [AMD ADLX SDK licence](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX/blob/main/ADLX%20SDK%20License%20Agreement.pdf), including its object-code distribution and end-user licence provisions. The prototype uses the system copy of the DLL.
@@ -115,7 +115,7 @@ The CPU page takes package temperature and CPU fan tachometer readings from the 
 
 ## Desktop interface
 
-**v0.6.0 — Unified graphical interface (current).** The x64 WinUI preview exposes the same backends as the CLI. It starts with a standard-user snapshot and holds one hardware operation at a time. The Cooling view can open a separate elevated window for the PawnIO backend. Closing during a fan override requests cancellation and waits for the shared BIOS restoration check before closing.
+**v0.6.0 — Unified graphical interface (complete).** The x64 WinUI app exposes the same backends as the CLI. It starts with a standard-user snapshot and holds one hardware operation at a time. The Cooling view can open a separate elevated window for the PawnIO backend. Closing during a fan override requests cancellation and waits for the shared BIOS restoration check before closing.
 
 On the test PC, terminating and then reinitialising ADLX in one process caused an access violation in the second native initialisation call. The desktop keeps one initialised ADLX session for the window's lifetime and requests metric tracking only while a live monitor or GPU display session is active. [AMD ADLX interface lifetime guidance](https://gpuopen.com/manuals/adlx/programming-with-adlx/adlx-programming-guide/quick-start/initializing-adlx-with-the-adlx-helpers/)
 
@@ -125,8 +125,44 @@ On the test PC, terminating and then reinitialising ADLX in one process caused a
 | Curve editor | The sample curve displayed four points. UI automation added and removed a point, and the validated JSON model passed a save and reload round-trip. The standard-user fan boost was disabled. |
 | Lighting | When OpenRGB was absent, the UI reported the missing controller and disabled Apply. A simulated controller with two configured JAF LEDs received the expected single-zone `#102030` update from the GUI. |
 | AIO display | The GUI identified the 64-byte USB output report and sent live Radeon telemetry, including a 46 °C sample, through the existing HID writer. UI automation stopped the sender and confirmed the idle status. |
+| Elevated timed fan boost | The GUI reported 66% and 1,202 RPM before the boost, 100% and 1,829 RPM during it, then 70% and 1,267 RPM after the shared restoration check. |
+| Elevated Stop | A separate boost was stopped during its hold. The GUI returned to `Stopped` after the cancellation path finished. A follow-up automation read did not run because the read button was outside the visible scroll area. |
 
-Live elevated fan control through the new window and the full light, high-contrast and scaling verification remain open.
+The dark desktop and a compact layout were checked at 125% scaling. Light, high-contrast and other DPI configurations remain open.
+
+## Profiles, automation and system tray
+
+**v0.7.0 — Profiles, automation and system tray (complete).** Store versioned JSON per Windows user. A profile includes curve points, one lighting header and colour, an AIO source, and a routine. Loading a profile populates the controls. Running it can start monitoring, apply the saved colour, run the case fan curve or send AIO telemetry. The startup selection runs the saved routine when RgFanboy opens. The normal default is a sensor snapshot.
+
+The standard-user window uses the Windows notification area for Show, Stop and Exit. Hiding keeps the user's active session running. Tray Exit and normal window close share the same cancellation path. Administrator windows keep the hardware controls visible. [Windows notification-area API](https://learn.microsoft.com/en-us/windows/win32/shell/notification-area)
+
+| Check on 2 December 2026 | Result |
+| --- | --- |
+| Saved profile and launch routine | UI automation saved the current settings and selected live monitoring at launch. A fresh process restored the profile and collected live samples. Clearing startup returned the setting to its default. |
+| Hidden monitoring | The window hid with an active monitoring session. Four further seconds in the tray advanced the sample count from two to four. The notification callback reopened the window. |
+| Native tray menu | The native menu stopped monitoring, reported `Stopped`, and exited from the tray with status 0. |
+| Profile storage | The model checks covered saved settings, duplicate names, invalid curve and colour values, same-directory replacement, concurrent saves, invalid files and removal of the startup link. The temporary GUI test profile was removed after verification. |
+
+## Performance optimisation
+
+The Monitor view loads at startup. Cooling, Lighting, AIO display and Profiles build their controls the first time they open. Startup profiles can load settings before those views exist. Live monitoring still samples every two seconds and keeps up to 60 readings. The window pauses monitor updates in the tray, while minimised, or when another view is selected. On return, the dashboard renders the latest history. Continuous sessions use the footer status and Stop button. The progress animation runs during finite operations and while a session is stopping. [WinUI deferred XAML loading](https://learn.microsoft.com/en-us/windows/apps/develop/platform/xaml/x-load-attribute)
+
+The comparison below used standard-user x64 Release builds on the target PC on 2 December 2026. Each run used three launches with a warm filesystem cache and one 18-second sample per state. The counters cover the desktop app process. One fully busy logical processor uses 1,000 ms of CPU time per second. A reading of 0.00 means the counter did not advance during the sample.
+
+| Measurement | v0.7.0 | v0.8.0, first run | v0.8.0, repeat |
+| --- | ---: | ---: | ---: |
+| Median time to main window | 339 ms | 324 ms | 292 ms |
+| Median time to first sensor snapshot | 583 ms | 578 ms | 569 ms |
+| Visible idle CPU | 0.00 ms/s | 42.43 ms/s | 0.00 ms/s |
+| Tray idle CPU | 0.00 ms/s | 0.00 ms/s | 0.00 ms/s |
+| Visible monitoring CPU | 145.56 ms/s | 2.60 ms/s | 4.33 ms/s |
+| Tray monitoring CPU | 7.80 ms/s | 0.87 ms/s | 0.87 ms/s |
+| Visible idle working set (mean) | 175.11 MiB | 170.48 MiB | 169.84 MiB |
+| Visible idle private commit (end of sample) | 130.34 MiB | 130.12 MiB | 127.75 MiB |
+
+Visible live monitoring used 97–98% less CPU time. Tray monitoring used 89% less. The elevated CPU use in the first visible-idle sample did not recur on the repeat.
+
+Desktop automation verified startup monitoring, a saved curve and lighting and display settings loaded into deferred views, read-only USB display inspection, and the native tray Stop and Exit commands. While minimised, the dashboard stopped updating and caught up on restore. Monitoring also continued in the tray.
 
 ## Candidate interfaces
 

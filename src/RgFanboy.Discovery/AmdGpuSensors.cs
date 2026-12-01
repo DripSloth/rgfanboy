@@ -29,14 +29,16 @@ internal sealed class AmdGpuSensors : IDisposable
     private const int MetricsFanSpeed = 11;
 
     private readonly nint system;
-    private bool tracking;
+    private readonly object gate = new();
+    private int trackingUsers;
+    private bool tracking => trackingUsers > 0;
     private nint monitoring;
 
     private AmdGpuSensors(nint system, nint monitoring, bool tracking)
     {
         this.system = system;
         this.monitoring = monitoring;
-        this.tracking = tracking;
+        trackingUsers = tracking ? 1 : 0;
     }
 
     internal static AmdGpuSensors Open(bool trackHistory)
@@ -73,6 +75,12 @@ internal sealed class AmdGpuSensors : IDisposable
 
     internal IReadOnlyList<GpuReading> Read()
     {
+        lock (gate)
+            return ReadCore();
+    }
+
+    private IReadOnlyList<GpuReading> ReadCore()
+    {
         ObjectDisposedException.ThrowIf(monitoring == 0, this);
         Check(Method<GetPointer>(system, SystemGetGpus)(system, out nint gpus), "enumerating GPUs");
         try
@@ -87,29 +95,41 @@ internal sealed class AmdGpuSensors : IDisposable
 
     internal IDisposable Track()
     {
-        ObjectDisposedException.ThrowIf(monitoring == 0, this);
-        if (tracking)
-            throw new InvalidOperationException("GPU telemetry tracking is already active in this session.");
-        Check(Method<TrackingCommand>(monitoring, MonitoringStartTracking)(monitoring), "starting GPU metrics tracking");
-        tracking = true;
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(monitoring == 0, this);
+            if (!tracking)
+                Check(Method<TrackingCommand>(monitoring, MonitoringStartTracking)(monitoring), "starting GPU metrics tracking");
+            trackingUsers++;
+        }
         return new TrackingSession(this);
     }
 
     private void StopTracking()
     {
-        ObjectDisposedException.ThrowIf(monitoring == 0, this);
-        if (!tracking)
-            return;
-        Check(Method<TrackingCommand>(monitoring, MonitoringStopTracking)(monitoring), "stopping GPU metrics tracking");
-        tracking = false;
+        lock (gate)
+        {
+            if (monitoring == 0)
+                return;
+            if (trackingUsers == 1)
+                Check(Method<TrackingCommand>(monitoring, MonitoringStopTracking)(monitoring), "stopping GPU metrics tracking");
+            trackingUsers--;
+        }
     }
 
     private sealed class TrackingSession(AmdGpuSensors owner) : IDisposable
     {
-        public void Dispose() => owner.StopTracking();
+        private AmdGpuSensors? sensor = owner;
+        public void Dispose() => Interlocked.Exchange(ref sensor, null)?.StopTracking();
     }
 
     public void Dispose()
+    {
+        lock (gate)
+            DisposeCore();
+    }
+
+    private void DisposeCore()
     {
         nint activeMonitoring = monitoring;
         if (activeMonitoring == 0)

@@ -1,8 +1,8 @@
 # RGfanBoy
 
-RgFanboy is a Windows 11 desktop hardware-control project. The v0.6 preview brings monitoring, EZ-Connect fan control, motherboard lighting and Cooler Master display telemetry into one WinUI window. The command-line tools remain available. See the [development roadmap](docs/roadmap.md).
+RgFanboy is a Windows 11 desktop hardware-control project. The WinUI app brings monitoring, EZ-Connect fan control, motherboard lighting and Cooler Master display telemetry into one window. The command-line tools remain available. See the [development roadmap](docs/roadmap.md).
 
-## Run the desktop preview
+## Run the desktop app
 
 Use the x64 .NET 10 SDK on Windows 11. Build from the repository root in PowerShell.
 
@@ -20,6 +20,13 @@ The window follows Windows' light, dark or high-contrast theme. It takes a senso
 - **Cooling** opens, edits and saves the same JSON curves as the CLI. Use **Open as administrator** for a separate elevated window when you need PawnIO fan readings, a timed boost or a curve session. **Stop** and window close wait for the backend to finish restoring BIOS control.
 - **Lighting** reads the local OpenRGB controller and applies a colour to one configured header. Configure LED counts in OpenRGB before applying colours.
 - **AIO display** checks the USB interface and streams the selected telemetry source until **Stop**. GPU telemetry and HWiNFO mode can run in the standard window. Direct motherboard telemetry uses the administrator window.
+- **Profiles** saves the current fan curve, selected lighting header and colour, and AIO source. **Load settings** fills in the controls. **Run routine** also performs the single action saved with the profile.
+
+Choose **Use selected at launch** to load a profile and run its routine whenever RgFanboy opens. **Clear startup profile** restores the default sensor snapshot. A routine that uses PawnIO requires an administrator session. **Open as administrator** loads the startup settings and waits for an explicit hardware command.
+
+In the standard-user window, **Hide to tray** keeps an active session running in the background. The monitor keeps sampling and redraws its recent history when you return to it. Use the notification-area icon to show the window, stop the active operation or exit. Closing the window requests shutdown and waits for any active fan restoration.
+
+Profiles are stored in `%LOCALAPPDATA%\RgFanboy\Profiles` and the startup preference in `%LOCALAPPDATA%\RgFanboy\startup.json`.
 
 If the Windows SDK resource compiler reports `PRI210` when building on a different drive from the temp directory, point `TEMP` and `TMP` at a writable directory on the repository drive for that build shell.
 

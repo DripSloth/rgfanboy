@@ -119,7 +119,7 @@ public sealed partial class MainPage
             if (RgbOptions() is not { Zone: { } header } lighting)
                 throw new InvalidDataException("Enter a valid hex colour in Lighting before saving.");
             var profile = profileStore.Save(new(DesktopProfile.FormatVersion, id, ProfileName.Text, curve.Points.ToArray(),
-                header, lighting.ColourText, (ProfileDisplaySource)DisplaySource.SelectedIndex, (ProfileRoutine)ProfileRoutineInput.SelectedIndex));
+                header, lighting.ColourText, (ProfileDisplaySource)DisplaySourceIndex, (ProfileRoutine)ProfileRoutineInput.SelectedIndex));
             ErrorBar.IsOpen = false;
             OperationText.Text = $"Saved {profile.Name}";
             RefreshProfiles(id);
@@ -139,11 +139,18 @@ public sealed partial class MainPage
     private void LoadProfileSettings(DesktopProfile profile)
     {
         LoadCurve(FanCurve.Create(profile.Curve));
-        ZonePicker.SelectedItem = ZonePicker.Items.OfType<ComboBoxItem>().First(item => item.Tag as string == profile.Header);
-        HexColour.Text = profile.Colour;
-        DisplaySource.SelectedIndex = (int)profile.DisplaySource;
-        ProfileName.Text = profile.Name;
-        ProfileRoutineInput.SelectedIndex = (int)profile.Routine;
+        lightingHeader = profile.Header;
+        lightingColour = profile.Colour;
+        if (LightingView is not null)
+            ApplyLightingSettings();
+        displayPreference = profile.DisplaySource;
+        if (DisplayView is not null)
+            DisplaySource.SelectedIndex = (int)displayPreference;
+        if (ProfilesView is not null)
+        {
+            ProfileName.Text = profile.Name;
+            ProfileRoutineInput.SelectedIndex = (int)profile.Routine;
+        }
         loadedProfileId = profile.Id;
         ErrorBar.IsOpen = false;
         OperationText.Text = $"Loaded {profile.Name}";
@@ -155,25 +162,23 @@ public sealed partial class MainPage
             await RunProfile(profile);
     }
 
-    private async Task<bool> TryStartProfile()
+    private async Task TryStartProfile()
     {
         try
         {
             if (profileStore.ReadStartup() is not Guid profileId)
-                return false;
+                return;
             var profile = profileStore.Load(profileId);
             if (profile.Routine == ProfileRoutine.LoadOnly || Environment.GetCommandLineArgs().Contains("--load-startup-only"))
             {
                 LoadProfileSettings(profile);
-                return false;
+                return;
             }
             await RunProfile(profile);
-            return true;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             ShowError("Could not load the startup profile", error.Message);
-            return true;
         }
     }
 
@@ -186,7 +191,7 @@ public sealed partial class MainPage
         {
             case ProfileRoutine.Monitor:
                 Navigation.SelectedItem = MonitorNav;
-                await ReadMonitor(live: true);
+                _ = ReadMonitor(live: true);
                 break;
             case ProfileRoutine.Lighting:
                 SelectPage("lighting");
