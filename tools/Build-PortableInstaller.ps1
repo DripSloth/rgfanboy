@@ -94,6 +94,9 @@ For fan control and direct CPU telemetry, install the official signed
 PawnIO driver once from https://pawnio.eu/. GPU telemetry uses the
 installed AMD graphics driver.
 
+To restore hardware output before signing in, select Home, Startup
+options, Windows service, then Install and start in the desktop app.
+
 Move the whole folder to relocate the app. Close RGfanboy before
 moving or removing the folder. Profiles and startup preferences are
 stored under %LOCALAPPDATA%\RGfanboy.

@@ -4,8 +4,12 @@ using RGfanboy.Discovery;
 
 namespace RGfanboy_Desktop;
 
-internal sealed record MonitorSample(GpuReading? Gpu, double? CpuCelsius, double? CaseRpm,
-    double? CpuFanRpm, string BoardSource, string? GpuError);
+internal sealed record MonitorSample(GpuReading? Gpu, double? CpuCelsius, int? CpuUsage,
+    FanHeaderReading[] Fans, string BoardSource, string? GpuError, int? CpuClockMhz = null)
+{
+    internal FanSample? CaseFan => Fans.FirstOrDefault(fan => fan.Name == "EZ-Connect Fan")?.Sample;
+    internal double? CpuFanRpm => Fans.FirstOrDefault(fan => fan.Name == "CPU Fan")?.Sample.Rpm;
+}
 
 internal sealed class DesktopMonitor(bool directBoard) : IDisposable
 {
@@ -44,10 +48,14 @@ internal sealed class DesktopMonitor(bool directBoard) : IDisposable
         var gpu = TryOpenGpu();
         using var tracking = live ? TryTrackGpu() : null;
         Func<float?>? readCpu = null;
-        Func<float?>? readCpuFan = null;
-        IManualFanChannel? ezConnect = null;
         string boardStatus = "Restart as administrator for CPU temperature and motherboard RPM.";
         long lastBoardFailure = 0;
+        CpuDisplayMetrics? cpuMetrics;
+        try { cpuMetrics = new(); }
+        catch (InvalidOperationException) { cpuMetrics = null; }
+        var before = CpuDisplayMetrics.ReadTimes();
+        if (!live && cancellation.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(250)))
+            cancellation.ThrowIfCancellationRequested();
         do
         {
             cancellation.ThrowIfCancellationRequested();
@@ -64,21 +72,38 @@ internal sealed class DesktopMonitor(bool directBoard) : IDisposable
             {
                 gpuError = error.Message;
             }
-            report(ReadBoard(current));
+            var after = CpuDisplayMetrics.ReadTimes();
+            int? cpuUsage = CpuDisplayMetrics.CpuLoad(before, after);
+            before = after;
+            int? clock;
+            try { clock = cpuMetrics?.ReadClock(); }
+            catch (InvalidOperationException) { clock = null; }
+            report(ReadBoard(current, cpuUsage) with { CpuClockMhz = clock });
         }
         while (live && !cancellation.WaitHandle.WaitOne(TimeSpan.FromSeconds(2)));
 
-        MonitorSample ReadBoard(GpuReading? current)
+        MonitorSample ReadBoard(GpuReading? current, int? cpuUsage)
         {
             if (directBoard && (lastBoardFailure == 0 || Stopwatch.GetElapsedTime(lastBoardFailure) >= TimeSpan.FromSeconds(10)))
             {
                 try
                 {
                     var source = OpenBoard();
-                    readCpu ??= source.OpenCpuTemperature();
-                    readCpuFan ??= source.OpenCpuFanRpm();
-                    ezConnect ??= source.OpenEzConnect();
-                    var reading = new MonitorSample(current, readCpu(), ezConnect.Read().Rpm, readCpuFan(), "PawnIO", gpuError);
+                    var fans = source.ReadHeaders();
+                    float? cpuTemperature = null;
+                    string status = "PawnIO";
+                    try
+                    {
+                        readCpu ??= source.OpenCpuTemperature();
+                        cpuTemperature = readCpu();
+                        if (cpuTemperature is null)
+                            status = "PawnIO · CPU temperature unavailable";
+                    }
+                    catch (InvalidOperationException error)
+                    {
+                        status = $"PawnIO · {error.Message}";
+                    }
+                    var reading = new MonitorSample(current, cpuTemperature, cpuUsage, fans, status, gpuError);
                     lastBoardFailure = 0;
                     return reading;
                 }
@@ -88,7 +113,7 @@ internal sealed class DesktopMonitor(bool directBoard) : IDisposable
                     boardStatus = error.Message;
                 }
             }
-            return new(current, null, null, null, boardStatus, gpuError);
+            return new(current, null, cpuUsage, [], boardStatus, gpuError);
         }
 
         AmdGpuSensors? TryOpenGpu()

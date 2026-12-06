@@ -18,7 +18,9 @@ internal static class FanCurveSession
         int? sampleCount,
         Action<TimeSpan> wait,
         Action<TimeSpan> waitForRestore,
-        Action<CurveObservation> report)
+        Action<CurveObservation> report,
+        Func<int>? secondaryDemand = null,
+        Action<FanOutputUpdate>? output = null)
     {
         int? activeDuty = null;
         FanSample firmware = default;
@@ -37,7 +39,7 @@ internal static class FanCurveSession
                 float celsius = temperature.Value;
                 FanSample measured = ReadRunningFan();
                 emergency = celsius >= EmergencyCelsius || (emergency && celsius > EmergencyClearCelsius);
-                int demand = emergency ? 100 : curve.Evaluate(celsius);
+                int demand = emergency ? 100 : Math.Max(curve.Evaluate(celsius), Math.Clamp(secondaryDemand?.Invoke() ?? 0, 0, 100));
 
                 if (activeDuty is int held)
                 {
@@ -66,6 +68,7 @@ internal static class FanCurveSession
                 }
 
                 report(new CurveObservation(celsius, demand, activeDuty, measured, emergency));
+                output?.Invoke(new(FanOutputPhase.Curve, measured, demand, celsius, activeDuty, emergency));
                 if (sampleCount is null || sample + 1 < sampleCount.Value)
                     wait(TimeSpan.FromSeconds(2));
             }
@@ -106,8 +109,7 @@ internal static class FanCurveSession
         FanSample Release()
         {
             activeDuty = null;
-            channel.Restore();
-            FanSample result = ManualFanHold.VerifyRestoration(channel, firmware, waitForRestore);
+            FanSample result = ManualFanHold.Restore(channel, firmware, waitForRestore, output);
             restored = result;
             return result;
         }

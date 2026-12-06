@@ -7,5 +7,16 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/RGfanboy.Discovery/RGfanboy.Discovery.csproj" />
+    <Compile Include="../../src/RgFanboy.Desktop/DashboardReadings.cs" Link="Desktop/DashboardReadings.cs" />
+    <Compile Include="../../src/RgFanboy.Desktop/DisplayPreviewReadings.cs" Link="Desktop/DisplayPreviewReadings.cs" />
   </ItemGroup>
+
+  <!-- Run the existing executable test suite when a tool invokes dotnet test. -->
+  <Target Name="RunDiscoveryChecks" BeforeTargets="VSTest" DependsOnTargets="$(DiscoveryChecksBuild)">
+    <Exec Command="dotnet &quot;$(TargetPath)&quot;" />
+  </Target>
+
+  <PropertyGroup Condition="'$(VSTestNoBuild)' != 'true'">
+    <DiscoveryChecksBuild>Build</DiscoveryChecksBuild>
+  </PropertyGroup>
 </Project>

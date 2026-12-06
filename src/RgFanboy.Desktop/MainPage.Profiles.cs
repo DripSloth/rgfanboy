@@ -13,7 +13,7 @@ public sealed partial class MainPage
     private bool startupSettingUnreadable;
     private bool wideProfileLayout;
 
-    private DesktopProfile? SelectedProfile => SavedProfiles.SelectedItem as DesktopProfile;
+    private DesktopProfile? SelectedProfile => SavedProfiles?.SelectedItem as DesktopProfile;
 
     private void RefreshProfiles(Guid? selectId = null)
     {
@@ -61,11 +61,15 @@ public sealed partial class MainPage
             return;
         bool idle = !closeWhenFinished;
         bool selected = SelectedProfile is not null;
-        ProfileActions.IsEnabled = idle && selected;
+        LoadProfileButton.IsEnabled = idle && selected;
+        DeleteProfileButton.IsEnabled = idle && selected;
+        SelectedRoutineText.Text = SelectedProfile is { } chosen ? $"Saved routine · {RoutineName(chosen.Routine)}" : "";
+        StartupProfileDetail.Text = serviceLease is null ? "Runs the selected routine when RGfanboy opens."
+            : "The Windows service uses its remembered output settings.";
         SaveProfileActions.IsEnabled = idle;
         StartupProfileActions.IsEnabled = idle;
         UpdateProfileButton.IsEnabled = selected;
-        SetStartupButton.IsEnabled = selected;
+        SetStartupButton.IsEnabled = selected && SelectedProfile?.Id != startupProfileId;
         ClearStartupButton.IsEnabled = startupProfileId is not null || startupSettingUnreadable;
         RunProfileButton.IsEnabled = SelectedProfile is { } profile && CanRunProfile(profile);
         SavedProfiles.IsEnabled = idle;
@@ -145,7 +149,7 @@ public sealed partial class MainPage
             ApplyLightingSettings();
         displayPreference = profile.DisplaySource;
         if (DisplayView is not null)
-            DisplaySource.SelectedIndex = displayPreference == ProfileDisplaySource.PawnIo ? 1 : 0;
+            LoadDisplayPreference();
         if (ProfilesView is not null)
         {
             ProfileName.Text = profile.Name;
@@ -153,7 +157,7 @@ public sealed partial class MainPage
         }
         loadedProfileId = profile.Id;
         ErrorBar.IsOpen = false;
-        OperationText.Text = $"Loaded {profile.Name}";
+        OperationText.Text = $"Loaded settings from {profile.Name}";
     }
 
     private async void RunProfileClicked(object sender, RoutedEventArgs args)
@@ -164,22 +168,30 @@ public sealed partial class MainPage
 
     private async Task TryStartProfile()
     {
+        bool loadOnly = Environment.GetCommandLineArgs().Contains("--load-startup-only");
+        DesktopProfile? profile = null;
         try
         {
-            if (profileStore.ReadStartup() is not Guid profileId)
-                return;
-            var profile = profileStore.Load(profileId);
-            if (profile.Routine == ProfileRoutine.LoadOnly || Environment.GetCommandLineArgs().Contains("--load-startup-only"))
-            {
-                LoadProfileSettings(profile);
-                return;
-            }
-            await RunProfile(profile);
+            if (profileStore.ReadStartup() is Guid profileId)
+                profile = profileStore.Load(profileId);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             ShowError("Could not load the startup profile", error.Message);
         }
+        if (profile is not null && (loadOnly || profile.Routine == ProfileRoutine.LoadOnly))
+            LoadProfileSettings(profile);
+        if (loadOnly)
+            return;
+        if (serviceLease is not null)
+        {
+            RestoreHardware(null);
+            return;
+        }
+
+        var startup = profile is { Routine: not ProfileRoutine.LoadOnly } ? RunProfile(profile) : Task.CompletedTask;
+        RestoreHardware(profile?.Routine);
+        await startup;
     }
 
     private async Task RunProfile(DesktopProfile profile)
@@ -200,7 +212,7 @@ public sealed partial class MainPage
                 break;
             case ProfileRoutine.Lighting:
                 SelectPage("lighting");
-                await ApplyColour();
+                ApplyProfileColour();
                 break;
             case ProfileRoutine.FanCurve:
                 SelectPage("cooling");
@@ -215,8 +227,8 @@ public sealed partial class MainPage
 
     private bool CanRunProfile(DesktopProfile profile) => profile.Routine switch
     {
-        ProfileRoutine.Monitor => !closeWhenFinished,
-        ProfileRoutine.Lighting => CanStart(HardwareArea.Lighting),
+        ProfileRoutine.Monitor => HardwareReady,
+        ProfileRoutine.Lighting => HardwareReady,
         ProfileRoutine.FanCurve => HasMotherboardAccess && CanStart(HardwareArea.Cooling),
         ProfileRoutine.Display => CanStartDisplay(profile.DisplaySource),
         _ => false

@@ -13,6 +13,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherQueueTimer resourceTimer;
     private TimeSpan lastCpuTime;
     private long lastResourceSample;
+    private bool quitting;
 
     public MainWindow()
     {
@@ -32,8 +33,22 @@ public sealed partial class MainWindow : Window
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         AppWindow.SetIcon(iconPath);
         Shell.SetOwner(AppWindow.Id);
+        ApplyTheme(Shell.PreferredTheme);
+        Shell.ThemeChanged += ApplyTheme;
         Shell.ReadyToClose += Close;
-        AppWindow.Closing += (_, args) => args.Cancel = !Shell.RequestClose();
+        AppWindow.Closing += (_, args) =>
+        {
+            if (!quitting && Shell.HasBackgroundOutput)
+            {
+                args.Cancel = true;
+                if (tray?.IsRegistered == true)
+                    HideToTray();
+                else if (AppWindow.Presenter is OverlappedPresenter presenter)
+                    presenter.Minimize();
+            }
+            else
+                args.Cancel = !Shell.RequestClose();
+        };
         AppWindow.Changed += (_, args) =>
         {
             if (args.DidVisibilityChange || args.DidPresenterChange)
@@ -45,7 +60,7 @@ public sealed partial class MainWindow : Window
             if (args.WindowActivationState != WindowActivationState.Deactivated)
                 Shell.RefreshDriverStatus();
         };
-        tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this), iconPath, () => Shell.CanStop,
+        tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this), iconPath, () => Shell.CanStop, () => Shell.TrayQuitLabel,
             () => DispatcherQueue.TryEnqueue(ShowWindow),
             () => DispatcherQueue.TryEnqueue(Shell.RequestStop),
             () => DispatcherQueue.TryEnqueue(ExitFromTray),
@@ -56,14 +71,7 @@ public sealed partial class MainWindow : Window
                     ShowWindow();
             }));
         Shell.SetTrayAvailability(tray.IsRegistered);
-        Shell.HideToTrayRequested += () =>
-        {
-            if (tray.IsRegistered)
-            {
-                AppWindow.Hide();
-                UpdateWindowVisibility();
-            }
-        };
+        Shell.HideToTrayRequested += HideToTray;
 
         Closed += (_, _) =>
         {
@@ -72,6 +80,20 @@ public sealed partial class MainWindow : Window
             process.Dispose();
             Shell.ReleaseHardware();
         };
+    }
+
+    private void ApplyTheme(ElementTheme theme)
+    {
+        WindowLayout.RequestedTheme = theme;
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            AppWindow.TitleBar.PreferredTheme = theme switch
+            {
+                ElementTheme.Light => TitleBarTheme.Light,
+                ElementTheme.Dark => TitleBarTheme.Dark,
+                _ => TitleBarTheme.UseDefaultAppMode
+            };
+        }
     }
 
     private void UpdateWindowVisibility()
@@ -108,7 +130,15 @@ public sealed partial class MainWindow : Window
         lastResourceSample = now;
     }
 
-    private void ShowWindow()
+    internal void HideToTray()
+    {
+        if (tray?.IsRegistered != true)
+            return;
+        AppWindow.Hide();
+        UpdateWindowVisibility();
+    }
+
+    internal void ShowWindow()
     {
         AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } overlapped)
@@ -119,9 +149,8 @@ public sealed partial class MainWindow : Window
 
     private void ExitFromTray()
     {
+        quitting = true;
         if (Shell.RequestClose())
             Close();
-        else
-            ShowWindow();
     }
 }

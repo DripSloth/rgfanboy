@@ -1,10 +1,20 @@
 # RGfanboy
 
-RGfanboy is a Windows desktop app for monitoring and configuring fan control, RGB lighting and Cooler Master displays. PawnIO setup is required for it to communicate with the hardware directly, but apart from that it has no reliance on any other external utilities e.g. HWiNFO. **Get signed PawnIO** opens the official driver download for one-time motherboard setup.
+RGfanboy is a Windows 11 x64 desktop app for system monitoring, case fan control, MSI motherboard lighting and Cooler Master Core Nex Digital display telemetry.
+
+| Feature | Runtime dependency |
+| --- | --- |
+| CPU package temperature, motherboard tachometers and fan control | Install the [official signed PawnIO driver](https://pawnio.eu/) once. RGfanboy uses its bundled LibreHardwareMonitorLib to talk to the board. The desktop executable requests administrator access through UAC. |
+| CPU usage and CPU clock | Windows system APIs. |
+| Radeon temperature, usage and fan RPM | AMD ADLX, provided by the installed AMD graphics driver. |
+| MSI lighting and Cooler Master display | The Windows USB HID driver. Display layouts also need the telemetry sources they select. |
+| Portable desktop runtime | Setup bundles .NET, WinUI and the app's libraries. |
+
+MasterCTRL, MSI Center and OpenRGB are unnecessary for normal use. HWiNFO is only used when explicitly selected with `--hwinfo` in the CLI.
 
 ## Portable setup
 
-Run `RGfanboy-1.0.0-win-x64-Portable-Setup.exe`, choose an empty folder and open `RGfanboy.exe` inside it. Setup extracts the app and both runtimes into that folder. Keep the entire folder together when you move it. Profiles stay under `%LOCALAPPDATA%\RGfanboy`.
+Run the x64 portable setup or extract the portable ZIP into an empty folder, then open `RGfanboy.exe` inside it. Both packages include the app and its runtimes. Keep the entire folder together when you move it. Profiles stay under `%LOCALAPPDATA%\RGfanboy`.
 
 To build the installer, use PowerShell 7, the x64 .NET 10 SDK and [portable NSIS](https://nsis.sourceforge.io/Download). From the repository root, run the following with the path to your MakeNSIS executable.
 
@@ -21,24 +31,31 @@ Use the x64 .NET 10 SDK on Windows 11. Build from the repository root in PowerSh
 ```powershell
 $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
 if (-not $dotnet) { $dotnet = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe' }
-& $dotnet build .\src\RGfanboy.Desktop --configuration Release
+& $dotnet build .\src\RGfanboy.Desktop --configuration Release --self-contained true
 if ($LASTEXITCODE -eq 0) {
     Start-Process .\src\RGfanboy.Desktop\bin\Release\net10.0-windows10.0.26100.0\win-x64\RGfanboy.exe
 }
 ```
 
-Live monitoring starts when RGfanboy opens. **Home** shows sensor readings and recent temperatures, with shortcuts for fan controls, lighting, the AIO display and profiles. To pause monitoring or read a single sample, open the Home toolbar's **More** menu. The title bar shows RGfanboy's own CPU usage and RAM working set.
+Live monitoring starts when RGfanboy opens. **Home** shows CPU and GPU temperatures, EZ-Connect RPM, recent temperature history and the current cooling, lighting and display states. The last sample time stays visible when monitoring pauses. Readings become stale after six seconds and unavailable readings are shown separately from 0 RPM. System, Light and Dark themes are available. The title bar shows RGfanboy's own CPU usage and RAM working set.
 
-- **Cooling** opens, edits and saves the same JSON curves as the CLI. With motherboard access enabled, read fan duty and RPM, run a timed boost or start a curve. **Stop fans** and window close wait for the backend to finish restoring BIOS control.
-- **Lighting** detects the MSI controller through Windows HID. Choose a header and apply a solid colour or turn that group off. For profiles, RGfanboy detects the controller automatically when it applies the saved colour.
-- **AIO display** sends telemetry over USB. Choose GPU temperature and fan RPM through the AMD graphics driver, or CPU package temperature and CPU fan RPM through PawnIO. Both modes can run alongside fan control, lighting and live monitoring. **Stop display** stops only the display.
-- **Profiles** saves the current fan curve, selected lighting header and colour, and AIO source. **Load settings** fills in the controls. **Run routine** also performs the single action saved with the profile.
+- **Cooling** shows CPU and GPU temperature and usage, GPU fan RPM and the motherboard's available tachometers and duty readings. Fans sharing a splitter may expose one tachometer. Quiet, Standard and Performance request the higher duty from the CPU and available Radeon RX 7800 XT edge-temperature curves. Each preset controls EZ-Connect only, with the BIOS setting the minimum airflow and an 80 °C CPU emergency threshold for full duty. Drag the custom CPU curve points or enter exact temperatures and whole duty percentages. Edits stay in the draft until **Start custom curve**, including while a different curve is running. Cooling shows live CPU temperature, requested and measured duty, and fan RPM together. **Stop fans** sits beside the control status while the BIOS restoration check verifies the handoff.
+- **Lighting** detects MSI Mystic Light through Windows HID. Each header shows its fixed hardware label, optional custom name and last confirmed output. The selected headers are listed above the lighting controls. In **Solid** mode, swatches, the colour picker and complete hex input update the selected header or checked group live. In an effect mode, edits stay in the editor until **Apply effect**. **Board breathing** and **Board colour ring** use the motherboard's effect modes at Slow, Medium or Fast and retain their configuration after RGfanboy exits while the controller is powered. Group apply sends the selected settings together. Custom crossfade runs in RGfanboy and uses the same timeline for grouped headers. **Stop software effects** holds the last colour sent by the app. Use **Turn off** or apply another mode to replace a board effect.
+- **AIO display** offers GPU, CPU and Cooling presets. Configure the temperature source, RPM source, units, temperature bar and outer segment ring independently. Rotate the selected layout with a second preset at a configurable interval. The fixed-segment preview uses existing monitor readings when idle and the last sent frame during playback. It shows the CPU usage and clock digits and switches between configured layouts. It supports telemetry layouts and the ARGB ring, with image and wallpaper playback requiring different display hardware.
+- **Profiles** saves the custom fan curve, a single solid lighting colour and a CPU or GPU display preset. **Load settings** fills in the controls. **Run routine** also performs the single action saved with the profile.
 
-Choose **Use selected at launch** to load a profile and run its routine whenever RGfanboy opens. **Clear startup profile** returns to live monitoring alone at launch. A routine that uses PawnIO needs the signed driver. Existing profiles that selected HWiNFO now select the native CPU source.
+RGfanboy resumes the last confirmed lighting output, active AIO layout and active cooling curve on launch. Explicitly stopping the display or returning to BIOS disables that output's automatic resume. Timed boosts expire normally. **Use selected at launch** gives the profile's routine priority for the feature it controls. **Clear startup profile** returns that feature to its remembered output. Routines that use PawnIO need the signed driver. Existing profiles that selected HWiNFO now select the native CPU source.
 
-**Hide to tray** keeps an active session running in the background. The monitor keeps sampling and redraws its recent history when you return to it. Use the notification-area icon to show the window, stop active hardware operations or exit. Closing the window requests shutdown and waits for any active fan restoration.
+With the Windows service disabled, closing the window during lighting effects, AIO telemetry or fan control keeps RGfanboy running in the notification area. Reopening the executable shows the existing window. **Quit and stop live output** ends the streams and waits for fan control to return to the BIOS. Static lighting stays at the last colour the controller received while powered. The LCD needs a continuous USB stream.
 
-Profiles are stored in `%LOCALAPPDATA%\RGfanboy\Profiles` and the startup preference in `%LOCALAPPDATA%\RGfanboy\startup.json`.
+### Startup options
+
+- **Windows service** → **Install and start** copies a self-contained runtime to the administrator-protected `%ProgramFiles%\RGfanboy Service` folder. Windows starts **RGfanboy Hardware Output** (`RGfanboyOutput`) as LocalSystem at boot, including when nobody is signed in. It uses the last applied lighting, active AIO layout and continuous cooling curve. The same device and driver requirements apply. Service errors are recorded in `last-error.txt` in the service folder.
+- Opening the desktop hands control to the window. Closing it returns control to the service. Software lighting cycles and timed AIO layouts start from the beginning on handover. The LCD can briefly pause while the two processes exchange control. Active fan overrides go through the existing BIOS restoration check before handover. With the service installed, its machine-wide output settings take priority over per-user startup routines.
+- Choose **Remove** to unregister the service and remove its runtime and machine-wide output settings. To update the service binary, remove it and install again from the updated self-contained build.
+- **Sign-in startup** → **Enable** is available for per-user startup in the notification area. Choose **Disable** to remove its Task Scheduler entry. While the service is installed, the sign-in task leaves control with the service. If you move the portable folder, enable sign-in startup again from the new location. [Windows logon tasks](https://learn.microsoft.com/en-us/windows/win32/taskschd/starting-an-executable-when-a-user-logs-on)
+
+Profiles are stored in `%LOCALAPPDATA%\RGfanboy\Profiles` and the startup profile preference in `%LOCALAPPDATA%\RGfanboy\startup.json`. The app theme, lighting aliases, saved swatches and remembered outputs are stored in `%LOCALAPPDATA%\RGfanboy\appearance.json`.
 
 If the Windows SDK resource compiler reports `PRI210` when building on a different drive from the temp directory, point `TEMP` and `TMP` at a writable directory on the repository drive for that build shell.
 
@@ -56,7 +73,7 @@ if (-not $dotnet) { $dotnet = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe' }
 ```
 
 - `usb` lists present USB IDs, driver services and device descriptions through Windows Plug and Play. The output omits USB instance identifiers.
-- `sensors` takes a single snapshot of GPU edge and hotspot temperatures and fan RPM through the installed AMD graphics driver. It reports unsupported or unreadable metrics as `unavailable`. A supported reading of `0 RPM` is displayed as zero.
+- `sensors` takes a single snapshot of GPU edge and hotspot temperatures, fan RPM and available GPU usage through the installed AMD graphics driver. A supported reading of `0 RPM` is displayed as zero.
 - `sensors --watch` prints time-stamped GPU readings about every two seconds. Press Ctrl+C to stop, or use `sensors --watch --count 10` for ten samples.
 
 Monitoring runs in the foreground for the duration of the command. Discovery uses Windows metadata and installed AMD telemetry. The BIOS retains control of the motherboard fans.

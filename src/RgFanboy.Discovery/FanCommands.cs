@@ -42,7 +42,8 @@ internal static class FanCommands
     }
 
     internal static void Execute(FanCurve? curve, int? duty, int seconds, int? sampleCount,
-        Action<string> report, CancellationToken cancellation, Func<MotherboardFans>? openSharedBoard = null)
+        Action<string> report, CancellationToken cancellation, Func<MotherboardFans>? openSharedBoard = null,
+        Func<int>? secondaryDemand = null, Action<FanOutputUpdate>? output = null)
     {
         using var identity = WindowsIdentity.GetCurrent();
         if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
@@ -78,7 +79,7 @@ internal static class FanCommands
 
             if (curve is null)
             {
-                var result = ManualFanHold.Run(channel, duty!.Value, TimeSpan.FromSeconds(seconds), Wait, Thread.Sleep);
+                var result = ManualFanHold.Run(channel, duty!.Value, TimeSpan.FromSeconds(seconds), Wait, Thread.Sleep, output);
                 report($"EZ-Connect before: {result.Before}");
                 report($"EZ-Connect at manual duty: {result.During}");
                 report($"EZ-Connect after restore: {result.After}");
@@ -86,7 +87,7 @@ internal static class FanCommands
             }
 
             var restored = FanCurveSession.Run(curve, channel, board.OpenCpuTemperature(), sampleCount, Wait,
-                Thread.Sleep, observation => report(FormatObservation(observation)));
+                Thread.Sleep, observation => report(FormatObservation(observation)), secondaryDemand, output);
             if (restored is FanSample sample)
                 report($"EZ-Connect after restore: {sample}");
         }

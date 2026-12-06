@@ -29,7 +29,23 @@ internal static class DisplayTests
         Equal(new DisplayOptions(true, false, false, null), DisplayOptions.Parse(["display", "info"]));
         Equal(null, DisplayOptions.Parse(["display", "watch", "--count", "0"]));
         Equal(null, DisplayOptions.Parse(["display", "watch", "--gpu", "--gpu"]));
-        Console.WriteLine("21 display checks passed.");
+        var layout = new DisplayLayout(DisplayTemperature.GpuHotspot, DisplayTachometer.Pump, DisplayRing.GpuUsage, true, false);
+        var gpuReading = new GpuReading("Radeon", 47, 65, 0, 63);
+        var mixed = layout.CreateFrame(19, 4200, null, gpuReading, [new(1, "Pump Fan", new(75, 2210))]);
+        Equal(new DisplayFrame(19, 4200, true, 65, 2210, true, false, 13), mixed);
+        var mixedReport = mixed.Encode();
+        Equal((byte)149, mixedReport[7]);
+        Equal((byte)1, mixedReport[8]);
+        Equal((byte)0, mixedReport[9]);
+        Equal((byte)13, mixedReport[12]);
+        Reject(mixed with { RingSegments = 21 });
+        var rotation = new DisplayProgram(DisplayLayout.Gpu, DisplayLayout.Cooler, 10);
+        Equal(true, rotation.NeedsBoard && rotation.NeedsGpu);
+        Equal(DisplayLayout.Gpu, rotation.At(TimeSpan.FromMilliseconds(9999)));
+        Equal(DisplayLayout.Cooler, rotation.At(TimeSpan.FromSeconds(10)));
+        Equal(DisplayLayout.Gpu, rotation.At(TimeSpan.FromSeconds(20)));
+        Equal((byte)0, (mixed with { RingSegments = 0 }).Encode()[12]);
+        Console.WriteLine("32 display checks passed.");
     }
 
     private static void Reject(DisplayFrame frame)

@@ -1,0 +1,35 @@
+{
+  "revision": 8,
+  "brief": null,
+  "plan": [
+    {
+      "title": "Review the app and its safety checks",
+      "status": "done",
+      "why": "Reviewing the app"
+    },
+    {
+      "title": "Make the cooling curve editable",
+      "status": "done",
+      "why": "Building the cooling editor"
+    },
+    {
+      "title": "Bring live readings and states to Home",
+      "status": "done",
+      "why": "Updating the dashboard"
+    },
+    {
+      "title": "Clarify lighting, display and profile settings",
+      "status": "done",
+      "why": "Improving output controls"
+    },
+    {
+      "title": "Build and test without hardware",
+      "status": "done",
+      "why": "Checking the build and simulations"
+    }
+  ],
+  "hypotheses": [],
+  "findings": [],
+  "handoff": "The project is configured to edit its existing source in place. Added the root RGfanboy.sln so Craft Anything 0.6.1 detects the nested .NET projects, and wired dotnet test to run the existing executable test suite. The final rebuild_check genuinely ran and passed both dotnet build and dotnet test. The self-contained Windows x64 Release built with zero warnings or errors and is in app/bin, with RGfanboy.exe and its WinUI resources. All 219 checks also passed via the README command, including simulated cooling and telemetry. The previous WinUI simulation established keyboard edits, no writes before Start, boost status and verified BIOS handoff. Production RGfanboy was not started against live hardware. The physical pointer-drag and exact physical AIO segment order questions remain open.",
+  "updated": "2026-12-06T06:26:35Z"
+}

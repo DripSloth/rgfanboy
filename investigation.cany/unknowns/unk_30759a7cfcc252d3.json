@@ -1,0 +1,14 @@
+{
+  "id": "unk_30759a7cfcc252d3",
+  "revision": 1,
+  "question": "Does the preview reproduce the physical order of each lit outer-ring and temperature-bar segment?",
+  "severity": "low",
+  "domain": "display",
+  "status": "open",
+  "probes": [
+    "Compare the preview at known levels with the physical panel or a captured source frame sequence.",
+    "The documented fields, segment counts and display arrangement are used for the preview. Individual segment positions are approximated where the evidence does not identify them."
+  ],
+  "evidence_for": [],
+  "evidence_against": []
+}

@@ -21,9 +21,11 @@ internal sealed class AmdGpuSensors : IDisposable
     private const int MonitoringGetGpuMetricsHistory = 14;
     private const int MonitoringGetCurrentGpuMetrics = 18;
     private const int MonitoringGetSupportedGpuMetrics = 21;
+    private const int SupportsUsage = 3;
     private const int SupportsEdgeTemperature = 6;
     private const int SupportsHotspotTemperature = 7;
     private const int SupportsFanSpeed = 10;
+    private const int MetricsUsage = 4;
     private const int MetricsEdgeTemperature = 7;
     private const int MetricsHotspotTemperature = 8;
     private const int MetricsFanSpeed = 11;
@@ -195,23 +197,26 @@ internal sealed class AmdGpuSensors : IDisposable
 
     private GpuReading ReadSupportedMetrics(nint gpu, string name, nint support)
     {
-        nint metrics = tracking ? ReadLatestTrackedMetrics(gpu) : ReadCurrentMetrics(gpu);
+        nint metrics = tracking ? ReadLatestTrackedMetrics(gpu) : 0;
+        if (metrics == 0)
+            metrics = ReadCurrentMetrics(gpu);
         if (metrics == 0)
             return new GpuReading(name, null, null, null);
 
         try
         {
             double? edge = IsSupported(support, SupportsEdgeTemperature)
-                ? ReadTemperature(metrics, MetricsEdgeTemperature)
+                ? ReadDouble(metrics, MetricsEdgeTemperature)
                 : null;
             double? hotspot = IsSupported(support, SupportsHotspotTemperature)
-                ? ReadTemperature(metrics, MetricsHotspotTemperature)
+                ? ReadDouble(metrics, MetricsHotspotTemperature)
                 : null;
             int? rpm = IsSupported(support, SupportsFanSpeed) &&
                        Method<GetInt32>(metrics, MetricsFanSpeed)(metrics, out int speed) == Ok && speed >= 0
                 ? speed
                 : null;
-            return new GpuReading(name, edge, hotspot, rpm);
+            double? usage = IsSupported(support, SupportsUsage) ? ReadDouble(metrics, MetricsUsage) : null;
+            return new GpuReading(name, edge, hotspot, rpm, usage is >= 0 and <= 100 ? usage : null);
         }
         finally
         {
@@ -251,7 +256,7 @@ internal sealed class AmdGpuSensors : IDisposable
     private static bool IsSupported(nint support, int slot) =>
         Method<GetFlag>(support, slot)(support, out byte supported) == Ok && supported != 0;
 
-    private static double? ReadTemperature(nint metrics, int slot) =>
+    private static double? ReadDouble(nint metrics, int slot) =>
         Method<GetDouble>(metrics, slot)(metrics, out double value) == Ok && double.IsFinite(value)
             ? value : null;
 

@@ -5,6 +5,8 @@ using Microsoft.Win32;
 
 namespace RGfanboy.Discovery;
 
+internal sealed record FanHeaderReading(int Index, string Name, FanSample Sample);
+
 [SupportedOSPlatform("windows")]
 internal sealed class MotherboardFans : IDisposable
 {
@@ -65,27 +67,32 @@ internal sealed class MotherboardFans : IDisposable
 
     internal void List(Action<string> report)
     {
-        List<string> lines = [];
-        lock (access)
-            ListCore(lines.Add);
-        foreach (string line in lines)
-            report(line);
-    }
-
-    private void ListCore(Action<string> report)
-    {
-        controller.Update();
-        var tachometers = controller.Sensors
-            .Where(sensor => sensor.SensorType == SensorType.Fan)
-            .ToDictionary(sensor => sensor.Index);
-
+        var readings = ReadHeaders();
         report($"{TargetBoard} / {controller.Name}");
         report($"{"Channel",-20} {"PWM",-28} {"Reading",-29} Manual hold");
-        foreach (var pwm in controller.Sensors.Where(sensor => sensor.SensorType == SensorType.Control).OrderBy(sensor => sensor.Index))
+        foreach (var header in readings)
         {
-            string label = IsEzConnect(pwm) ? "ez-conn" : $"index-{pwm.Index}";
-            var sample = new FanSample(pwm.Value, tachometers.GetValueOrDefault(pwm.Index)?.Value);
-            report($"{label,-20} {pwm.Name,-28} {sample,-29} {(IsEzConnect(pwm) ? "supported" : "telemetry only")}");
+            bool ezConnect = header.Index == EzConnectIndex && header.Name == EzConnectLabel;
+            string label = ezConnect ? "ez-conn" : $"index-{header.Index}";
+            report($"{label,-20} {header.Name,-28} {header.Sample,-29} {(ezConnect ? "supported" : "telemetry only")}");
+        }
+    }
+
+    internal FanHeaderReading[] ReadHeaders()
+    {
+        lock (access)
+        {
+            controller.Update();
+            var sensors = controller.Sensors;
+            var fans = sensors.Where(sensor => sensor.SensorType == SensorType.Fan).ToDictionary(sensor => sensor.Index);
+            var controls = sensors.Where(sensor => sensor.SensorType == SensorType.Control).ToDictionary(sensor => sensor.Index);
+
+            return controls.Keys.Union(fans.Keys).Order().Select(index =>
+            {
+                var pwm = controls.GetValueOrDefault(index);
+                var tachometer = fans.GetValueOrDefault(index);
+                return new FanHeaderReading(index, pwm?.Name ?? tachometer!.Name, new FanSample(pwm?.Value, tachometer?.Value));
+            }).ToArray();
         }
     }
 

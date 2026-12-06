@@ -104,6 +104,7 @@ CurveTests.Run();
 RgbTests.Run();
 DisplayTests.Run();
 ProfileTests.Run();
+DesktopPresentationTests.Run();
 
 static void Equal<T>(T expected, T actual)
 {

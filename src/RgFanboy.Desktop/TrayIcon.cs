@@ -21,6 +21,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly SubclassProcedure callback;
     private readonly uint shellRestart;
     private readonly Func<bool> canStop;
+    private readonly Func<string> quitLabel;
     private readonly Action show;
     private readonly Action stop;
     private readonly Action exit;
@@ -29,11 +30,12 @@ internal sealed class TrayIcon : IDisposable
     private bool disposed;
     private NotifyIconData data;
 
-    internal TrayIcon(nint window, string iconFile, Func<bool> canStop,
+    internal TrayIcon(nint window, string iconFile, Func<bool> canStop, Func<string> quitLabel,
         Action show, Action stop, Action exit, Action<bool> availabilityChanged)
     {
         this.window = window;
         this.canStop = canStop;
+        this.quitLabel = quitLabel;
         this.show = show;
         this.stop = stop;
         this.exit = exit;
@@ -111,7 +113,7 @@ internal sealed class TrayIcon : IDisposable
             AppendMenuW(menu, 0, OpenCommand, "&Show RGfanboy");
             AppendMenuW(menu, canStop() ? 0u : 1u, StopCommand, "S&top hardware operations");
             AppendMenuW(menu, 0x0800, 0, null);
-            AppendMenuW(menu, 0, ExitCommand, "&Exit");
+            AppendMenuW(menu, 0, ExitCommand, quitLabel());
             SetForegroundWindow(window);
 
             const uint ReturnCommand = 0x0100;

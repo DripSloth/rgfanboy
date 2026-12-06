@@ -87,7 +87,23 @@ internal static class CurveTests
             curve, cancelled, [70, 70], _ => throw new OperationCanceledException()), "Cancellation");
         Check(cancelled.Restores == 1, "Cancellation restores the original output");
 
-        Console.WriteLine("28 curve profile and thermal safety checks passed.");
+        var quiet = CoolingPreset.All[0];
+        var standard = CoolingPreset.All[1];
+        var performance = CoolingPreset.All[2];
+        Check(quiet.Cpu.Evaluate(60) < standard.Cpu.Evaluate(60) &&
+            standard.Cpu.Evaluate(60) < performance.Cpu.Evaluate(60), "Cooling presets are ordered by duty");
+        Check(quiet.GpuDemand(70) == 75 && quiet.GpuDemand(null) == 0 && quiet.GpuDemand(130) == 0,
+            "GPU demand uses plausible edge temperature");
+        var gpuLoad = new CurveFan();
+        FanCurveSession.Run(quiet.Cpu, gpuLoad, () => 45, 1, _ => { }, _ => { }, _ => { }, () => quiet.GpuDemand(70));
+        Check(gpuLoad.Writes.SequenceEqual([75]) && gpuLoad.Restores == 1, "GPU heat can raise duty at low CPU temperature");
+        var cpuEmergency = new CurveFan();
+        FanCurveSession.Run(quiet.Cpu, cpuEmergency, () => 81, 1, _ => { }, _ => { }, _ => { },
+            () => throw new InvalidOperationException("Emergency must take priority"));
+        Check(cpuEmergency.Writes.SequenceEqual([100]) && cpuEmergency.Restores == 1,
+            "CPU emergency bypasses the optional GPU source");
+
+        Console.WriteLine("32 curve profile and thermal safety checks passed.");
     }
 
     private static void RunCurve(FanCurve curve, CurveFan fan, float?[] temperatures, Action<TimeSpan>? wait = null)

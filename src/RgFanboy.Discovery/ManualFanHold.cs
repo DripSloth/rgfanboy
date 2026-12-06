@@ -17,6 +17,11 @@ internal readonly record struct FanSample(float? Duty, float? Rpm)
 
 internal sealed record FanHoldResult(FanSample Before, FanSample During, FanSample After);
 
+internal enum FanOutputPhase { Curve, Boost, Restoring, Restored }
+
+internal readonly record struct FanOutputUpdate(FanOutputPhase Phase, FanSample? Fan = null,
+    int? Demand = null, float? Celsius = null, int? Override = null, bool Emergency = false);
+
 internal interface IManualFanChannel
 {
     FanSample Read();
@@ -36,7 +41,8 @@ internal static class ManualFanHold
         int requestedDuty,
         TimeSpan duration,
         Action<TimeSpan> waitForHold,
-        Action<TimeSpan> waitForRestore)
+        Action<TimeSpan> waitForRestore,
+        Action<FanOutputUpdate>? output = null)
     {
         if (requestedDuty is < 1 or > 100 || duration < TimeSpan.FromSeconds(3) || duration > TimeSpan.FromSeconds(30))
             throw new ArgumentOutOfRangeException(nameof(requestedDuty), "Use a duty from 1–100% and a hold from 3–30 seconds.");
@@ -54,6 +60,7 @@ internal static class ManualFanHold
         try
         {
             channel.SetDuty(requestedDuty);
+            output?.Invoke(new(FanOutputPhase.Boost, Demand: requestedDuty, Override: requestedDuty));
             waitForHold(duration);
             during = channel.Read();
             if (!during.IsRunning || !during.MatchesDuty(requestedDuty, ManualDutyTolerance))
@@ -64,11 +71,20 @@ internal static class ManualFanHold
         }
         finally
         {
-            channel.Restore();
-            after = VerifyRestoration(channel, before, waitForRestore);
+            after = Restore(channel, before, waitForRestore, output);
         }
 
         return new FanHoldResult(before, during, after);
+    }
+
+    internal static FanSample Restore(IManualFanChannel channel, FanSample before, Action<TimeSpan> wait,
+        Action<FanOutputUpdate>? output)
+    {
+        output?.Invoke(new(FanOutputPhase.Restoring));
+        channel.Restore();
+        var after = VerifyRestoration(channel, before, wait);
+        output?.Invoke(new(FanOutputPhase.Restored, after));
+        return after;
     }
 
     internal static FanSample VerifyRestoration(IManualFanChannel channel, FanSample before, Action<TimeSpan> wait)

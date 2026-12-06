@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
 using System.Security.Principal;
@@ -143,7 +144,7 @@ internal static class DisplayCommands
                 snapshot?.Fans.SingleOrDefault(fan => fan.Label == "CPU")?.Rpm ?? readFan?.Invoke();
             string fan = options.UseGpu ? "GPU fan" : "CPU Fan";
             var frame = new DisplayFrame(load, cpu.ReadClock(), options.UseGpu,
-                RoundReading(temperature, 125, "temperature"), RoundReading(rpm, 9999, fan + " RPM"));
+                DisplayFrame.RoundReading(temperature, 125, "temperature"), DisplayFrame.RoundReading(rpm, 9999, fan + " RPM"));
             display.Write(frame, cancellation);
             report(frame);
         }
@@ -156,10 +157,36 @@ internal static class DisplayCommands
         return $"{source} {frame.Celsius} °C, CPU {frame.CpuLoad}% at {frame.CpuMhz} MHz, {fan} {frame.FanRpm} RPM";
     }
 
-    private static int RoundReading(double? value, int max, string label)
+    internal static void Stream(DisplayProgram program, Func<MotherboardFans> openBoard, Func<AmdGpuSensors> openGpu,
+        Action started, Action<DisplayLayout, DisplayFrame> report, CancellationToken cancellation)
     {
-        if (value is not double reading || !double.IsFinite(reading) || reading < 0 || reading > max)
-            throw new InvalidOperationException($"The {label} reading is unavailable or out of range.");
-        return (int)Math.Round(reading);
+        cancellation.ThrowIfCancellationRequested();
+        using var display = WindowsAioDisplay.Open();
+        var board = program.NeedsBoard ? openBoard() : null;
+        Func<float?>? readCpu = program.First.Temperature == DisplayTemperature.Cpu ||
+            program.Alternate?.Temperature == DisplayTemperature.Cpu ? board!.OpenCpuTemperature() : null;
+        var gpu = program.NeedsGpu ? openGpu() : null;
+        using var tracking = gpu?.Track();
+        var cpu = new CpuDisplayMetrics();
+        var lastCpuTimes = CpuDisplayMetrics.ReadTimes();
+        started();
+        long start = 0;
+        while (!cancellation.WaitHandle.WaitOne(TimeSpan.FromSeconds(2)))
+        {
+            var layout = start == 0 ? program.First : program.At(Stopwatch.GetElapsedTime(start));
+            var times = CpuDisplayMetrics.ReadTimes();
+            int load = CpuDisplayMetrics.CpuLoad(lastCpuTimes, times) ??
+                throw new InvalidOperationException("Windows did not provide a fresh CPU load reading.");
+            lastCpuTimes = times;
+            var gpuReading = layout.NeedsGpu ? gpu?.Read().SingleOrDefault(reading =>
+                reading.Name.Contains("RX 7800 XT", StringComparison.OrdinalIgnoreCase)) : null;
+            var frame = layout.CreateFrame(load, cpu.ReadClock(),
+                layout.Temperature == DisplayTemperature.Cpu ? readCpu?.Invoke() : null, gpuReading,
+                layout.Tachometer != DisplayTachometer.Gpu ? board!.ReadHeaders() : []);
+            display.Write(frame, cancellation);
+            if (start == 0)
+                start = Stopwatch.GetTimestamp();
+            report(layout, frame);
+        }
     }
 }

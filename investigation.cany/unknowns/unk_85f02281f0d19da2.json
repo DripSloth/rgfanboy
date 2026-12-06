@@ -1,0 +1,14 @@
+{
+  "id": "unk_85f02281f0d19da2",
+  "revision": 1,
+  "question": "Does physical pointer dragging update the curve in an unlocked WinUI session?",
+  "severity": "medium",
+  "domain": "cooling",
+  "status": "open",
+  "probes": [
+    "Drag a point in an unlocked Windows session and check the temperature and duty fields.",
+    "The drag calculation passed the simulated model test, and WinUI automation verified the exact-value edit and fan handoff. This desktop refused pointer injection."
+  ],
+  "evidence_for": [],
+  "evidence_against": []
+}

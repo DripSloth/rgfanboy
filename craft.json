@@ -1,0 +1,73 @@
+{
+  "version": 5,
+  "name": "rgfanboy",
+  "request": "Enhance RGfanboy, my lightweight Windows 11 utility for hardware monitoring, case fan control, RGB lighting and Cooler Master AIO telemetry. Read AGENTS.md, README.md, docs/project-brief.md and docs/roadmap.md before making changes. Work in the existing C#/.NET 10 WinUI 3 project under src/RgFanboy.Desktop and reuse its hardware backends.\n\nMake the following improvements in priority order.\n\n1. Cooling. Turn the existing fan-curve preview into an interactive editor with draggable points and precise keyboard-editable temperature and duty values. Show the live CPU temperature, requested duty, measured duty and RPM together. Make it clear when the BIOS is in control, a curve is running, RGfanboy is boosting the fans, or control is returning to the BIOS. Keep the stop action beside that status and use the existing restoration check to confirm the handoff. Scope overrides to EZ-Connect and validate edits through the existing curve rules. Editing a draft curve should produce hardware output only after the user explicitly starts it.\n\n2. Home. Make it a compact dashboard with CPU and GPU temperatures, EZ-Connect RPM, recent temperature history and the current cooling, lighting and AIO display states. Show when readings were last updated. Distinguish unavailable or stale data from a valid 0 RPM reading.\n\n3. Lighting, AIO display and Profiles. Make selected lighting headers and their last confirmed output easy to see. Preserve live updates for solid colours and explicit Apply for effects. Add a preview that matches the cooler’s fixed-segment display and updates as telemetry sources and layout rotation are configured. Make “Load settings”, “Run routine” and the startup profile easy to distinguish.\n\nUse compact native WinUI controls, clear typography and restrained colour. Support the existing light and dark themes, keyboard navigation and narrow windows. Reuse the existing polling, thermal safeguards, profile compatibility, tray behaviour and service handoff.\n\nBuild the Windows x64 Release target and run the hardware-independent tests documented in README.md. Use simulated data to verify curve editing, missing telemetry and the BIOS handoff without exercising live hardware. Summarise the changes and report which checks ran.",
+  "target": {
+    "kind": "none"
+  },
+  "stack": "Rust + egui (eframe)",
+  "status": "building",
+  "note": "Improving the build…",
+  "created_ms": 1796529679669,
+  "updated_ms": 1796539192571,
+  "checks": [
+    {
+      "round": 1,
+      "check": "build",
+      "passed": true,
+      "similarity": null,
+      "note": "Nothing was built: Craft Anything doesn't know how to build this kind of project.",
+      "artifacts": [],
+      "at_ms": 1796531147424
+    },
+    {
+      "round": 1,
+      "check": "own-tests",
+      "passed": true,
+      "similarity": null,
+      "note": "No tests ran: Craft Anything doesn't know how to test this kind of project.",
+      "artifacts": [],
+      "at_ms": 1796531147424
+    },
+    {
+      "round": 2,
+      "check": "build",
+      "passed": true,
+      "similarity": null,
+      "note": "`dotnet build --nologo -v q` passed.",
+      "artifacts": [],
+      "at_ms": 1796538384998
+    },
+    {
+      "round": 2,
+      "check": "own-tests",
+      "passed": true,
+      "similarity": null,
+      "note": "`dotnet test --nologo -v q` passed.",
+      "artifacts": [],
+      "at_ms": 1796538386198
+    }
+  ],
+  "agent_session": "01a24a03-8a8f-7583-8e61-48fa3de20827",
+  "agent_session_by": "codex",
+  "agent_session_deep": true,
+  "capture_deep": true,
+  "allowed_actions": [],
+  "last_reply": "I’ll check the app and the last build, then make the pending change and verify the rebuilt app with `rebuild_check`.\nThe app changes are in the source, but Craft Anything skipped the build because it couldn’t find the .NET project. I’ll add a build entry point it can detect and give you a rebuilt Windows app to open.\nThe rebuilt Windows app is ready, and all 219 tests passed without touching live hardware. Craft Anything now detects the project and reports that both its build and test checks pass.\nYes. The fan-curve editor, live dashboard, lighting status and cooler preview are in the [rebuilt RGfanboy app](D:/Dev/repos/gaming/rgfanboy/app/bin/RGfanboy.exe). I fixed the build setup so Craft Anything now builds and tests it, and all 219 tests passed without touching live hardware.",
+  "asset_budget_usd": 5.0,
+  "generate_assets": false,
+  "app_in_root": true,
+  "start_files": [
+    ".git",
+    ".github",
+    ".gitignore",
+    ".vscode",
+    "AGENTS.md",
+    "README.md",
+    "dist",
+    "docs",
+    "src",
+    "tests",
+    "tools"
+  ]
+}

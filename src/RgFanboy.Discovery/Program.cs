@@ -19,7 +19,7 @@ if (args.Length == 0 || args is ["-h" or "--help"])
 {
     Console.WriteLine(usage);
     Console.WriteLine("  usb      List present USB devices and their Windows driver services.");
-    Console.WriteLine("  sensors  Read temperature and fan RPM from the installed AMD graphics driver.");
+    Console.WriteLine("  sensors  Read temperature, usage and fan RPM from the installed AMD graphics driver.");
     Console.WriteLine("  --hwinfo Include the target CPU temperature and motherboard RPM from HWiNFO shared memory.");
     Console.WriteLine("  --watch  Print a sample every two seconds. Press Ctrl+C to stop.");
     Console.WriteLine("  --count  Stop watch mode after N samples.");
