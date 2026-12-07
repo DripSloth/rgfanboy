@@ -38,7 +38,8 @@ internal sealed class DesktopPreferenceStore
                 settings.AppliedLighting is null || settings.AppliedLighting.Any(pair =>
                     !MsiLightingReport.HeaderNames.Contains(pair.Key) || pair.Value is null ||
                     !Enum.IsDefined(pair.Value.Pattern) || pair.Value.Primary > 0xFFFFFF || pair.Value.Secondary > 0xFFFFFF ||
-                    !Enum.IsDefined(pair.Value.BoardSpeed) || pair.Value.PeriodSeconds is < 2 or > 60) ||
+                    !Enum.IsDefined(pair.Value.BoardSpeed) || pair.Value.PeriodSeconds is < 2 or > 60 ||
+                    pair.Value.BrightnessPercent is < 0 or > 100 || pair.Value.OpacityPercent is < 0 or > 100) ||
                 settings.Display is { } display && (!ValidLayout(display.First) ||
                     display.Alternate is { } alternate && (!ValidLayout(alternate) || display.IntervalSeconds is < 4 or > 600)) ||
                 settings.Cooling is { Points: null })

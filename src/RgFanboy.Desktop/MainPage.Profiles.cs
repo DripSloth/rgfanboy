@@ -122,8 +122,9 @@ public sealed partial class MainPage
                 throw new InvalidDataException("Correct the case fan curve before saving the profile.");
             if (RgbOptions() is not { Zone: { } header } lighting)
                 throw new InvalidDataException("Enter a valid hex colour in Lighting before saving.");
+            var solid = lighting with { Colour = LightingLevelDraft().OutputColour(lighting.Colour) };
             var profile = profileStore.Save(new(DesktopProfile.FormatVersion, id, ProfileName.Text, curve.Points.ToArray(),
-                header, lighting.ColourText, SelectedDisplaySource, (ProfileRoutine)ProfileRoutineInput.SelectedIndex));
+                header, solid.ColourText, SelectedDisplaySource, (ProfileRoutine)ProfileRoutineInput.SelectedIndex));
             ErrorBar.IsOpen = false;
             OperationText.Text = $"Saved {profile.Name}";
             RefreshProfiles(id);

@@ -6,6 +6,8 @@ internal enum LightingSpeed { Slow, Medium, Fast }
 internal sealed record LightingEffect(LightingPattern Pattern, uint Primary, uint Secondary, int PeriodSeconds,
     LightingSpeed BoardSpeed = LightingSpeed.Medium)
 {
+    public int BrightnessPercent { get; init; } = 100;
+    public int OpacityPercent { get; init; } = 100;
     internal bool RunsOnBoard => IsBoardPattern(Pattern);
     internal bool RequiresFrames => Pattern != LightingPattern.Solid && !RunsOnBoard;
 
@@ -15,11 +17,11 @@ internal sealed record LightingEffect(LightingPattern Pattern, uint Primary, uin
     internal uint ColourAt(double seconds)
     {
         if (!RequiresFrames)
-            return Primary;
+            return OutputColour(Primary);
 
         double phase = seconds % PeriodSeconds / PeriodSeconds;
         double wave = (1 - Math.Cos(phase * 2 * Math.PI)) / 2;
-        return Pattern switch
+        uint colour = Pattern switch
         {
             LightingPattern.Breathing => Blend(0, Primary, 1 - 0.92 * wave),
             LightingPattern.Crossfade => Blend(Primary, Secondary, wave),
@@ -27,7 +29,12 @@ internal sealed record LightingEffect(LightingPattern Pattern, uint Primary, uin
             LightingPattern.Rainbow => Rainbow(phase),
             _ => throw new ArgumentOutOfRangeException(nameof(Pattern))
         };
+        return OutputColour(colour);
     }
+
+    // LEDs have RGB channels only. Opacity blends the colour towards black.
+    internal uint OutputColour(uint colour) =>
+        Blend(0, colour, BrightnessPercent * (double)OpacityPercent / 10000);
 
     private static readonly uint[] RainbowStops = [0x0000FF, 0x00FFFF, 0x00FF00, 0xFFFF00, 0xFF0000, 0xFF00FF, 0x0000FF];
 

@@ -6,6 +6,8 @@ internal static class DashboardReadings
 {
     internal static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(6);
 
+    internal static bool IsReading(double? value) => value is double number && double.IsFinite(number);
+
     internal static string Format(double? value, string unit, TimeSpan age) =>
         value is not double number || !double.IsFinite(number) ? "Unavailable" :
         age >= StaleAfter ? "Stale" :

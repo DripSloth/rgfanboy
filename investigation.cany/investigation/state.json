@@ -1,35 +1,34 @@
 {
-  "revision": 8,
-  "brief": null,
+  "revision": 13,
+  "brief": {
+    "question": "Give RGfanboy Home live instrument-style gauges and a clear device status. Make Lighting easier to use with a colour wheel, hex entry and copy, palettes, themes, LED brightness and opacity.",
+    "purpose": "Improve the existing WinUI app and give the operator a rebuilt runnable app.",
+    "targets": [
+      "D:\\Dev\\repos\\utilities\\rgfanboy\\app\\bin\\RGfanboy.exe"
+    ],
+    "constraints": [],
+    "done_when": "The Windows x64 Release is rebuilt in app/bin and Craft Anything rebuild_check passes."
+  },
   "plan": [
     {
-      "title": "Review the app and its safety checks",
-      "status": "done",
-      "why": "Reviewing the app"
+      "title": "Review the existing WinUI app and build",
+      "status": "done"
     },
     {
-      "title": "Make the cooling curve editable",
-      "status": "done",
-      "why": "Building the cooling editor"
+      "title": "Update Home gauges and device status",
+      "status": "done"
     },
     {
-      "title": "Bring live readings and states to Home",
-      "status": "done",
-      "why": "Updating the dashboard"
+      "title": "Improve the colour picker, themes and lighting levels",
+      "status": "done"
     },
     {
-      "title": "Clarify lighting, display and profile settings",
-      "status": "done",
-      "why": "Improving output controls"
-    },
-    {
-      "title": "Build and test without hardware",
-      "status": "done",
-      "why": "Checking the build and simulations"
+      "title": "Build the Windows app and run rebuild_check",
+      "status": "done"
     }
   ],
   "hypotheses": [],
   "findings": [],
-  "handoff": "The project is configured to edit its existing source in place. Added the root RGfanboy.sln so Craft Anything 0.6.1 detects the nested .NET projects, and wired dotnet test to run the existing executable test suite. The final rebuild_check genuinely ran and passed both dotnet build and dotnet test. The self-contained Windows x64 Release built with zero warnings or errors and is in app/bin, with RGfanboy.exe and its WinUI resources. All 219 checks also passed via the README command, including simulated cooling and telemetry. The previous WinUI simulation established keyboard edits, no writes before Start, boost status and verified BIOS handoff. Production RGfanboy was not started against live hardware. The physical pointer-drag and exact physical AIO segment order questions remain open.",
-  "updated": "2026-12-06T06:26:35Z"
+  "handoff": "The self-contained Windows x64 Release is in app/bin/RGfanboy.exe and built with zero warnings or errors. The final rebuild_check ran dotnet build and dotnet test successfully, and the README test command passed all 223 checks. Home uses shaded segmented dials and distinguishes fresh sensor data, detected lighting/AIO USB devices and stale readings. Lighting uses a native colour wheel with editable clipboard-ready hex, swatches, theme drafts, and RGB-scaled brightness and opacity. WinUI verification used simulated devices and confirmed the live and stale gauge states, hex copy to the clipboard, brightness/opacity output, separate theme colours, and playback only after Apply. Wide/light and narrow/dark views were inspected. Physical device output was not exercised for this task. The earlier curve pointer and AIO segment-order questions remain outside this change.",
+  "updated": "2026-12-06T06:55:38Z"
 }

@@ -5,10 +5,20 @@ using RGfanboy.Discovery;
 namespace RGfanboy_Desktop;
 
 internal sealed record MonitorSample(GpuReading? Gpu, double? CpuCelsius, int? CpuUsage,
-    FanHeaderReading[] Fans, string BoardSource, string? GpuError, int? CpuClockMhz = null)
+    FanHeaderReading[] Fans, string BoardSource, string? GpuError, int? CpuClockMhz = null,
+    MonitorUsbDevices? Usb = null)
 {
     internal FanSample? CaseFan => Fans.FirstOrDefault(fan => fan.Name == "EZ-Connect Fan")?.Sample;
     internal double? CpuFanRpm => Fans.FirstOrDefault(fan => fan.Name == "CPU Fan")?.Sample.Rpm;
+}
+
+internal sealed record MonitorUsbDevices(bool Lighting, bool Display)
+{
+    internal static MonitorUsbDevices Read()
+    {
+        var present = WindowsUsb.ReadPresentHardwareIds().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return new(present.Contains(@"USB\VID_0DB0&PID_0076"), present.Contains(@"USB\VID_2516&PID_0234"));
+    }
 }
 
 internal sealed class DesktopMonitor(bool directBoard) : IDisposable
@@ -50,6 +60,8 @@ internal sealed class DesktopMonitor(bool directBoard) : IDisposable
         Func<float?>? readCpu = null;
         string boardStatus = "Restart as administrator for CPU temperature and motherboard RPM.";
         long lastBoardFailure = 0;
+        long usbChecked = 0;
+        MonitorUsbDevices? usb = null;
         CpuDisplayMetrics? cpuMetrics;
         try { cpuMetrics = new(); }
         catch (InvalidOperationException) { cpuMetrics = null; }
@@ -78,7 +90,13 @@ internal sealed class DesktopMonitor(bool directBoard) : IDisposable
             int? clock;
             try { clock = cpuMetrics?.ReadClock(); }
             catch (InvalidOperationException) { clock = null; }
-            report(ReadBoard(current, cpuUsage) with { CpuClockMhz = clock });
+            if (usbChecked == 0 || Stopwatch.GetElapsedTime(usbChecked) >= TimeSpan.FromSeconds(8))
+            {
+                usbChecked = Stopwatch.GetTimestamp();
+                try { usb = MonitorUsbDevices.Read(); }
+                catch (InvalidOperationException) { usb = null; }
+            }
+            report(ReadBoard(current, cpuUsage) with { CpuClockMhz = clock, Usb = usb });
         }
         while (live && !cancellation.WaitHandle.WaitOne(TimeSpan.FromSeconds(2)));
 

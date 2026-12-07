@@ -3,8 +3,11 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using RGfanboy.Discovery;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
 using Windows.UI;
 
 namespace RGfanboy_Desktop;
@@ -13,8 +16,14 @@ public sealed partial class MainPage
 {
     private static readonly (string Name, string Hex)[] LightingPresets =
     [
-        ("Ice blue", "#408BFF"), ("Teal", "#12C9BD"), ("Violet", "#B45CFF"), ("Rose", "#FF4488"),
-        ("Red", "#FF2424"), ("Amber", "#FFA52C"), ("Warm white", "#FFD9AD"), ("White", "#FFFFFF")
+        ("Ice blue", "#408BFF"), ("Teal", "#12C9BD"), ("Sage", "#87C69A"), ("Violet", "#B45CFF"),
+        ("Indigo", "#6259EE"), ("Rose", "#FF4488"), ("Red", "#FF2424"), ("Amber", "#FFA52C"),
+        ("Peach", "#FF9B78"), ("Warm white", "#FFD9AD"), ("Cool white", "#CAE9FF"), ("White", "#FFFFFF")
+    ];
+    private static readonly (string Name, string Primary, string Secondary, int Period)[] LightingThemes =
+    [
+        ("Aurora", "#12C9BD", "#B45CFF", 10), ("Ember", "#C91432", "#FFA52C", 8),
+        ("Glacier", "#3477EE", "#CAE9FF", 12), ("Dusk", "#6259EE", "#FF4488", 10)
     ];
     private static readonly LightingEffect DefaultEffect = new(LightingPattern.Solid, 0xFF8B40, 0xFF5CB4, 6);
     private static readonly TimeSpan LightingFrameInterval = TimeSpan.FromMilliseconds(125);
@@ -25,6 +34,7 @@ public sealed partial class MainPage
     private readonly Stopwatch lightingClock = Stopwatch.StartNew();
     private bool lightingUiReady;
     private bool loadingLighting;
+    private bool syncingPicker;
     private bool lightingChecked;
     private bool lightingPumpRunning;
     private int lightingTileColumns;
@@ -72,6 +82,7 @@ public sealed partial class MainPage
         }
         ArrangeLightingTiles(1);
         BuildSwatches(PresetSwatches, LightingPresets, saved: false);
+        BuildLightingThemes();
         RefreshSavedSwatches();
         RefreshLightingNames();
         lightingUiReady = true;
@@ -115,13 +126,7 @@ public sealed partial class MainPage
     }
 
     private void LightingLayoutResized(object sender, SizeChangedEventArgs args)
-    {
-        const double breakpoint = 540;
-        bool wide = args.NewSize.Width >= breakpoint;
-        ArrangeColumns(LightingLayout, LightingControlsPanel, args.NewSize.Width, breakpoint);
-        Grid.SetRow(LightingControlsPanel, 0);
-        Grid.SetRow(LightingEditor, wide ? 0 : 1);
-    }
+        => ArrangeColumns(LightingLayout, LightingControlsPanel, args.NewSize.Width, 700);
 
     private void SelectLightingHeader(string header)
     {
@@ -154,7 +159,12 @@ public sealed partial class MainPage
         BoardSpeedPicker.SelectedIndex = (int)effect.BoardSpeed;
         HexColour.Text = ColourText(effect.Primary);
         SecondaryHexColour.Text = ColourText(effect.Secondary);
+        BrightnessSlider.Value = effect.BrightnessPercent;
+        OpacitySlider.Value = effect.OpacityPercent;
+        SwatchTarget.SelectedIndex = 0;
         loadingLighting = false;
+        ResetCopyStatus();
+        SyncStudioPicker();
         UpdateLightingControls();
     }
 
@@ -200,28 +210,12 @@ public sealed partial class MainPage
         {
             if (ParseColour(hex) is not { } parsed)
                 continue;
-            var sample = new Border
-            {
-                Background = new SolidColorBrush(ToColor(parsed.Colour)),
-                Height = 9,
-                CornerRadius = new CornerRadius(3)
-            };
-            var label = new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap };
-            var content = new StackPanel { Spacing = 5 };
-            content.Children.Add(sample);
-            content.Children.Add(label);
-            var button = new Button
-            {
-                Content = content,
-                Padding = new Thickness(9, 7, 9, 7),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch
-            };
+            var button = CreateSwatch(name, new SolidColorBrush(ToColor(parsed.Colour)));
             AutomationProperties.SetName(button, $"Use {name} {parsed.ColourText}");
             button.Click += (_, _) =>
             {
                 if (SwatchInput == HexColour && RgbOptions()?.Colour == parsed.Colour)
-                    PreviewSolidColour(parsed.Colour);
+                    PreviewSolidEdit();
                 else
                     SwatchInput.Text = parsed.ColourText;
             };
@@ -242,12 +236,43 @@ public sealed partial class MainPage
         ArrangeGrid(swatches, SwatchColumns(swatches.ActualWidth));
     }
 
+    private void BuildLightingThemes()
+    {
+        foreach (var (name, first, second, period) in LightingThemes)
+        {
+            uint primary = ParseColour(first)!.Colour;
+            uint secondary = ParseColour(second)!.Colour;
+            var button = CreateSwatch(name, PaletteBrush([primary, secondary]));
+            AutomationProperties.SetName(button, $"Preview {name} crossfade theme");
+            button.Click += (_, _) => LoadLightingEditor(LightingLevelDraft() with
+            {
+                Pattern = LightingPattern.Crossfade, Primary = primary, Secondary = secondary, PeriodSeconds = period
+            });
+            ThemeSwatches.Children.Add(button);
+        }
+        ArrangeGrid(ThemeSwatches, 2);
+    }
+
+    private static Button CreateSwatch(string name, Brush brush)
+    {
+        var content = new StackPanel { Spacing = 5 };
+        content.Children.Add(new Border { Background = brush, Height = 16, CornerRadius = new CornerRadius(3) });
+        content.Children.Add(new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap });
+        return new Button
+        {
+            Content = content,
+            Padding = new Thickness(8, 7, 8, 7),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+    }
+
     private static int SwatchColumns(double width) => width >= 396 ? 4 : width >= 294 ? 3 : 2;
 
     private void SwatchesResized(object sender, SizeChangedEventArgs args)
     {
         var grid = (Grid)sender;
-        int columns = SwatchColumns(args.NewSize.Width);
+        int columns = grid == ThemeSwatches ? args.NewSize.Width >= 396 ? 4 : 2 : SwatchColumns(args.NewSize.Width);
         if (columns != grid.ColumnDefinitions.Count)
             ArrangeGrid(grid, columns);
     }
@@ -280,35 +305,70 @@ public sealed partial class MainPage
 
     private void LightingEditorChanged(object sender, SelectionChangedEventArgs args) => UpdateLightingControls();
     private void LightingPeriodChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => UpdateLightingControls();
+    private void LightingLevelChanged(object sender, RangeBaseValueChangedEventArgs args)
+    {
+        if (!lightingUiReady || loadingLighting)
+            return;
+        PreviewSolidEdit();
+        UpdateLightingControls();
+    }
+
     private void LightingHexChanged(object sender, TextChangedEventArgs args)
     {
         if (!lightingUiReady || loadingLighting)
             return;
-        if (sender is TextBox editor && editor == HexColour && RgbOptions() is { Colour: uint colour })
-            PreviewSolidColour(colour);
+        ResetCopyStatus();
+        SyncStudioPicker();
+        if (ReferenceEquals(sender, HexColour))
+            PreviewSolidEdit();
         UpdateLightingControls();
     }
     private void LightingTargetsChanged(object sender, RoutedEventArgs args) => UpdateLightingControls();
 
-    private void PrimaryPickerOpening(object sender, object args) => PreparePicker(PrimaryPicker, HexColour);
-    private void SecondaryPickerOpening(object sender, object args) => PreparePicker(SecondaryPicker, SecondaryHexColour);
-
-    private void PreparePicker(ColorPicker picker, TextBox input)
+    private void ColourTargetChanged(object sender, SelectionChangedEventArgs args)
     {
-        loadingLighting = true;
-        if (ParseColour(input.Text) is { Colour: uint colour })
-            picker.Color = ToColor(colour);
-        loadingLighting = false;
+        if (!lightingUiReady || loadingLighting)
+            return;
+        ResetCopyStatus();
+        SyncStudioPicker();
+        UpdateColourRows();
     }
 
-    private void PrimaryPickerChanged(ColorPicker sender, ColorChangedEventArgs args) => PickColour(HexColour, args.NewColor);
-    private void SecondaryPickerChanged(ColorPicker sender, ColorChangedEventArgs args) => PickColour(SecondaryHexColour, args.NewColor);
-
-    private void PickColour(TextBox? input, Color colour)
+    private void SyncStudioPicker()
     {
-        if (lightingUiReady && !loadingLighting && input is not null)
-            input.Text = $"#{colour.R:X2}{colour.G:X2}{colour.B:X2}";
+        if (ParseColour(SwatchInput.Text) is not { Colour: uint colour } || StudioPicker.Color == ToColor(colour))
+            return;
+        syncingPicker = true;
+        StudioPicker.Color = ToColor(colour);
+        syncingPicker = false;
     }
+
+    private void StudioPickerChanged(ColorPicker sender, ColorChangedEventArgs args)
+    {
+        if (lightingUiReady && !loadingLighting && !syncingPicker)
+            SwatchInput.Text = $"#{args.NewColor.R:X2}{args.NewColor.G:X2}{args.NewColor.B:X2}";
+    }
+
+    private void CopyColourClicked(object sender, RoutedEventArgs args)
+    {
+        if (ParseColour(SwatchInput.Text) is not { } option)
+            return;
+        try
+        {
+            var data = new DataPackage();
+            data.SetText(option.ColourText);
+            Clipboard.SetContent(data);
+            Clipboard.Flush();
+            CopyColourStatus.Text = $"Copied {option.ColourText}";
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            CopyColourStatus.Text = "Clipboard unavailable. Select the hex code and try copying it again.";
+        }
+        CopyColourStatus.Visibility = Visibility.Visible;
+    }
+
+    private void ResetCopyStatus() => CopyColourStatus.Visibility = Visibility.Collapsed;
 
     private static Color ToColor(uint colour) =>
         ColorHelper.FromArgb(255, (byte)colour, (byte)(colour >> 8), (byte)(colour >> 16));
@@ -327,15 +387,26 @@ public sealed partial class MainPage
         bool board = LightingEffect.IsBoardPattern(pattern);
         var primary = RgbOptions();
         var secondary = ParseColour(SecondaryHexColour.Text);
-        if (!Enum.IsDefined(pattern) || (pattern != LightingPattern.BoardColourRing && primary is null) ||
+        bool customColour = pattern is not (LightingPattern.Rainbow or LightingPattern.BoardColourRing);
+        if (!Enum.IsDefined(pattern) || (customColour && primary is null) ||
             (pattern is LightingPattern.Crossfade or LightingPattern.Alternate && secondary is null) ||
             (board && BoardSpeedPicker.SelectedIndex is < 0 or > 2) ||
             (!board && pattern != LightingPattern.Solid && !IsWholeNumber(EffectPeriod.Value, 2, 60)))
             return null;
-        return new(pattern, pattern == LightingPattern.BoardColourRing ? 0 : primary!.Colour,
-            secondary?.Colour ?? DefaultEffect.Secondary, board || pattern == LightingPattern.Solid ? 6 : (int)EffectPeriod.Value,
-            board ? (LightingSpeed)BoardSpeedPicker.SelectedIndex : LightingSpeed.Medium);
+        return LightingLevelDraft() with
+        {
+            Pattern = pattern, Primary = pattern == LightingPattern.BoardColourRing ? 0 : primary?.Colour ?? DefaultEffect.Primary,
+            Secondary = secondary?.Colour ?? DefaultEffect.Secondary,
+            PeriodSeconds = board || pattern == LightingPattern.Solid ? 6 : (int)EffectPeriod.Value,
+            BoardSpeed = board ? (LightingSpeed)BoardSpeedPicker.SelectedIndex : LightingSpeed.Medium
+        };
     }
+
+    private LightingEffect LightingLevelDraft() => DefaultEffect with
+    {
+        BrightnessPercent = (int)(BrightnessSlider?.Value ?? 100),
+        OpacityPercent = (int)(OpacitySlider?.Value ?? 100)
+    };
 
     private void UpdateLightingControls()
     {
@@ -345,28 +416,32 @@ public sealed partial class MainPage
         var pattern = (LightingPattern)PatternPicker.SelectedIndex;
         bool animated = pattern != LightingPattern.Solid;
         bool board = LightingEffect.IsBoardPattern(pattern);
+        bool customColour = pattern is not (LightingPattern.Rainbow or LightingPattern.BoardColourRing);
         bool dualColour = pattern is LightingPattern.Crossfade or LightingPattern.Alternate;
-        bool editable = HardwareReady;
-        bool canWrite = editable && (lightingAvailable || !CanStart(HardwareArea.Lighting));
+        bool canWrite = HardwareReady && (lightingAvailable || !CanStart(HardwareArea.Lighting));
         string[] targets = LightingTargets();
         bool grouped = lightingTiles.Values.Any(tile => tile.Include.IsChecked == true);
 
-        ReadRgbButton.IsEnabled = editable && !lightingPumpRunning && CanStart(HardwareArea.Lighting);
+        ReadRgbButton.IsEnabled = !lightingPumpRunning && CanStart(HardwareArea.Lighting);
         ReadRgbButton.Visibility = lightingAvailable ? Visibility.Collapsed : Visibility.Visible;
-        LightingEditor.IsHitTestVisible = LightingControlsPanel.IsHitTestVisible = editable;
         EffectPeriod.Visibility = animated && !board ? Visibility.Visible : Visibility.Collapsed;
         BoardSpeedPicker.Visibility = board ? Visibility.Visible : Visibility.Collapsed;
-        SecondaryColourRow.Visibility = SwatchTarget.Visibility = dualColour ? Visibility.Visible : Visibility.Collapsed;
+        ColourStudio.Visibility = customColour ? Visibility.Visible : Visibility.Collapsed;
+        LightingLevels.Visibility = pattern == LightingPattern.BoardColourRing ? Visibility.Collapsed : Visibility.Visible;
+        SwatchTarget.Visibility = dualColour ? Visibility.Visible : Visibility.Collapsed;
         HexColour.Header = dualColour ? "Primary hex" : "Hex colour";
         if (!dualColour)
             SwatchTarget.SelectedIndex = 0;
+        UpdateColourRows();
         SyncLighting.Visibility = grouped && animated ? Visibility.Visible : Visibility.Collapsed;
         SetRgbButton.Visibility = animated ? Visibility.Visible : Visibility.Collapsed;
-        SetRgbButton.IsEnabled = canWrite && ReadEffect() is not null;
+        var effect = ReadEffect();
+        SetRgbButton.IsEnabled = canWrite && effect is not null;
         TurnOffRgbButton.IsEnabled = canWrite;
         LightingTargetSummary.Text = string.Join(" · ", targets.Select(header =>
             preferences.LightingNames.TryGetValue(header, out string? name) ? $"{name} ({header})" : header));
-        LightingApplyHint.Text = animated ? "Apply effect to send your changes." : "Complete colours update these headers live.";
+        LightingApplyHint.Text = !canWrite ? "Connect the lighting controller to send changes." :
+            animated ? "Apply effect to send your changes." : "Colour and level changes update these headers live.";
         LightingPlaybackHint.Visibility = animated ? Visibility.Visible : Visibility.Collapsed;
         LightingPlaybackHint.Text = pattern switch
         {
@@ -377,14 +452,48 @@ public sealed partial class MainPage
         };
         AutomationProperties.SetName(TurnOffRgbButton, $"Turn off {string.Join(", ", targets)}");
 
-        var primary = RgbOptions();
-        var secondary = ParseColour(SecondaryHexColour.Text);
-        PrimarySample.Background = primary is { Colour: uint primaryColour } ? new SolidColorBrush(ToColor(primaryColour)) : null;
-        SecondarySample.Background = secondary is { Colour: uint secondaryColour } ? new SolidColorBrush(ToColor(secondaryColour)) : null;
-        bool valid = ReadEffect() is not null;
-        LightingInputState.Text = board ? "Enter a six-digit hex colour and select a speed." : "Enter a six-digit hex colour and a whole cycle time.";
-        LightingInputState.Visibility = valid ? Visibility.Collapsed : Visibility.Visible;
+        BrightnessSlider.Header = $"LED brightness {BrightnessSlider.Value:0}%";
+        OpacitySlider.Header = $"Opacity {OpacitySlider.Value:0}%";
+        CopyPrimaryHex.IsEnabled = RgbOptions() is not null;
+        CopySecondaryHex.IsEnabled = ParseColour(SecondaryHexColour.Text) is not null;
+        LightingOutputPreview.Background = effect is null ? null : PreviewBrush(effect);
+        LightingPreviewLabel.Text = pattern == LightingPattern.BoardColourRing ? "Palette preview" : "Output preview";
+        LightingInputState.Text = pattern switch
+        {
+            LightingPattern.Rainbow => "Enter a whole cycle time between 2 and 60 seconds.",
+            LightingPattern.Solid => "Enter a six-digit hex colour.",
+            _ when board => "Choose a board speed and enter any required hex colour.",
+            _ => "Enter six-digit hex colours and a whole cycle time between 2 and 60 seconds."
+        };
+        LightingInputState.Visibility = effect is null ? Visibility.Visible : Visibility.Collapsed;
         RefreshLightingOutput();
+    }
+
+    private void UpdateColourRows()
+    {
+        bool secondary = SwatchTarget.SelectedIndex == 1;
+        PrimaryColourRow.Visibility = secondary ? Visibility.Collapsed : Visibility.Visible;
+        SecondaryColourRow.Visibility = secondary ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static Brush PreviewBrush(LightingEffect effect) => effect.Pattern switch
+    {
+        LightingPattern.Crossfade or LightingPattern.Alternate =>
+            PaletteBrush([effect.OutputColour(effect.Primary), effect.OutputColour(effect.Secondary)]),
+        LightingPattern.Rainbow => RainbowBrush(effect),
+        LightingPattern.BoardColourRing => RainbowBrush(DefaultEffect with { Pattern = LightingPattern.Rainbow }),
+        _ => new SolidColorBrush(ToColor(effect.OutputColour(effect.Primary)))
+    };
+
+    private static Brush RainbowBrush(LightingEffect effect) =>
+        PaletteBrush(Enumerable.Range(0, 7).Select(index => effect.ColourAt(effect.PeriodSeconds * index / 6d)).ToArray());
+
+    private static Brush PaletteBrush(uint[] colours)
+    {
+        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+        for (int index = 0; index < colours.Length; index++)
+            brush.GradientStops.Add(new GradientStop { Color = ToColor(colours[index]), Offset = index / (colours.Length - 1d) });
+        return brush;
     }
 
     private void RefreshLightingOutput()
@@ -485,11 +594,15 @@ public sealed partial class MainPage
             _ = PumpLighting();
     }
 
-    private void PreviewSolidColour(uint colour)
+    private void PreviewSolidEdit()
     {
         if (PatternPicker.SelectedIndex == (int)LightingPattern.Solid &&
-            !closeWhenFinished && (lightingAvailable || operations.ContainsKey(HardwareArea.Lighting)))
-            QueueSolid(LightingTargets(), colour);
+            !closeWhenFinished && (lightingAvailable || operations.ContainsKey(HardwareArea.Lighting)) &&
+            ReadEffect() is { } effect)
+        {
+            lightingDrafts[lightingHeader] = effect;
+            QueueLighting(LightingTargets().Select(header => (header, effect)).ToArray());
+        }
     }
 
     private void SetRgbClicked(object sender, RoutedEventArgs args)
@@ -513,6 +626,8 @@ public sealed partial class MainPage
             loadingLighting = true;
             HexColour.Text = "#000000";
             loadingLighting = false;
+            ResetCopyStatus();
+            SyncStudioPicker();
         }
         QueueSolid(targets, 0);
     }

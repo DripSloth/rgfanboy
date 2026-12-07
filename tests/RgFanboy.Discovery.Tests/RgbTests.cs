@@ -114,11 +114,20 @@ internal static class RgbTests
         Check(native.PatternFor("JAF") is null && native.PatternFor("JARGB 3") == LightingPattern.BoardColourRing,
             "a solid edit replaces only the selected autonomous effect");
         Check(JsonSerializer.Deserialize<LightingEffect>("""{"Pattern":2,"Primary":255,"Secondary":0,"PeriodSeconds":6}""")
-            is { Pattern: LightingPattern.Crossfade, BoardSpeed: LightingSpeed.Medium },
-            "previously saved software effects load with the default board speed");
+            is { Pattern: LightingPattern.Crossfade, BoardSpeed: LightingSpeed.Medium, BrightnessPercent: 100, OpacityPercent: 100 },
+            "previously saved software effects load at full brightness and opacity");
+        var dimmed = fade with { BrightnessPercent = 50, OpacityPercent = 40 };
+        Check(dimmed.ColourAt(0) == 0x000033 && dimmed.ColourAt(4) == 0x330000,
+            "levels scale both colours of software effects");
+        Check((dimmed with { Pattern = LightingPattern.Solid, Primary = 0xFA6432 }).ColourAt(0) == 0x32140A,
+            "solid playback sends dimmed RGB channels in the original byte order");
+        Check((boardBreathing with { OpacityPercent = 0 }).ColourAt(0) == 0,
+            "zero opacity sends black for board breathing");
+        Check(JsonSerializer.Deserialize<LightingEffect>(JsonSerializer.Serialize(dimmed)) == dimmed,
+            "saved lighting effects round-trip brightness and opacity");
 
         VerifyWriteReadback(before, fade);
-        Console.WriteLine("71 RGB integration checks passed.");
+        Console.WriteLine("75 RGB integration checks passed.");
     }
 
     private static void VerifyWriteReadback(byte[] baseline, LightingEffect fade)

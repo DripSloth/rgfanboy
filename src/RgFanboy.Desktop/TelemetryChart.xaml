@@ -1,0 +1,46 @@
+<UserControl
+    x:Class="RGfanboy_Desktop.TelemetryChart"
+    x:Name="Chart"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Axis" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid RowSpacing="4" ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="40"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid AutomationProperties.AccessibilityView="Raw">
+            <TextBlock x:Name="TopTick" Style="{StaticResource Axis}" HorizontalAlignment="Right"/>
+            <TextBlock x:Name="MiddleTick" Style="{StaticResource Axis}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BottomTick" Style="{StaticResource Axis}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+        </Grid>
+        <Grid x:Name="Plot" Grid.Column="1" SizeChanged="OnPlotSizeChanged">
+            <Border BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,1"/>
+            <Border Background="{ThemeResource DividerStrokeColorDefaultBrush}" Height="1" VerticalAlignment="Center"/>
+            <Canvas IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                <Path x:Name="AreaFill" Fill="{Binding Stroke, ElementName=MainLine}" Opacity="0.16"/>
+                <Path x:Name="MainLine" Stroke="{Binding PrimaryBrush, ElementName=Chart}"
+                      StrokeThickness="2" StrokeEndLineCap="Round" StrokeStartLineCap="Round"/>
+                <Path x:Name="SecondLine" Stroke="{Binding SecondaryBrush, ElementName=Chart}"
+                      StrokeThickness="2" StrokeDashArray="4,2"/>
+            </Canvas>
+            <TextBlock x:Name="EmptyMessage" Text="Waiting for readings" TextWrapping="Wrap" TextAlignment="Center"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"/>
+        </Grid>
+        <Grid Grid.Row="1" Grid.Column="1" AutomationProperties.AccessibilityView="Raw">
+            <TextBlock Text="−60s" Style="{StaticResource Axis}"/>
+            <TextBlock Text="−30s" Style="{StaticResource Axis}" HorizontalAlignment="Center"/>
+            <TextBlock Text="Latest" Style="{StaticResource Axis}" HorizontalAlignment="Right"/>
+        </Grid>
+    </Grid>
+</UserControl>

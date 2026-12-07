@@ -37,6 +37,7 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
+        InitialiseDashboard();
         SetNavigationInset(Navigation.DisplayMode);
         readoutTimer = DispatcherQueue.CreateTimer();
         readoutTimer.Interval = TimeSpan.FromSeconds(1);
@@ -339,7 +340,6 @@ public sealed partial class MainPage : Page
             ? monitorCancellation!.IsCancellationRequested ? "Monitoring pausing…" : "Monitoring live"
             : "Monitoring paused";
         MonitorState.Text = state;
-        TrendEmpty.Text = liveMonitoring ? "Waiting for temperature samples…" : "Start live monitoring to plot sensor history.";
         RefreshHomeOutputs();
         HomeDisplay.IsEnabled = CanStartDesktopDisplay();
         UpdateDriverNotice(HomeAccessNotice);

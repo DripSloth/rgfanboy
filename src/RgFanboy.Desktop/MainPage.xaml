@@ -2,22 +2,32 @@
 <Page
     x:Class="RGfanboy_Desktop.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:RGfanboy_Desktop">
 
     <Page.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="GpuPlotBrush" Color="#4F55B9"/>
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="GpuPlotBrush" Color="#AEB5FF"/>
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="HighContrast">
-                    <SolidColorBrush x:Key="GpuPlotBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="TelemetrySurfaceBrush" Color="#FCFDFF"/>
+                    <SolidColorBrush x:Key="TelemetryBorderBrush" Color="#D9E0EC"/>
+                    <SolidColorBrush x:Key="CpuPlotBrush" Color="#1279A8"/>
+                    <SolidColorBrush x:Key="GpuPlotBrush" Color="#6550BF"/>
+                    <SolidColorBrush x:Key="FanPlotBrush" Color="#007F69"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="GpuPlotBrush" Color="#AEB5FF"/>
+                    <SolidColorBrush x:Key="TelemetrySurfaceBrush" Color="#191F2B"/>
+                    <SolidColorBrush x:Key="TelemetryBorderBrush" Color="#354154"/>
+                    <SolidColorBrush x:Key="CpuPlotBrush" Color="#66CBF7"/>
+                    <SolidColorBrush x:Key="GpuPlotBrush" Color="#B9ABFF"/>
+                    <SolidColorBrush x:Key="FanPlotBrush" Color="#5CE2BC"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="TelemetrySurfaceBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="TelemetryBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="CpuPlotBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="GpuPlotBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="FanPlotBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <Style x:Key="Surface" TargetType="Border">
@@ -27,10 +37,10 @@
                 <Setter Property="CornerRadius" Value="10"/>
                 <Setter Property="Padding" Value="12"/>
             </Style>
-            <Style x:Key="Metric" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
-                <Setter Property="FontFamily" Value="Bahnschrift"/>
-                <Setter Property="FontSize" Value="26"/>
-                <Setter Property="FontWeight" Value="SemiBold"/>
+            <Style x:Key="TelemetrySurface" TargetType="Border" BasedOn="{StaticResource Surface}">
+                <Setter Property="Background" Value="{ThemeResource TelemetrySurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource TelemetryBorderBrush}"/>
+                <Setter Property="Padding" Value="14,12"/>
             </Style>
             <Style x:Key="Muted" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
@@ -64,22 +74,21 @@
 
             <Grid x:Name="PageViews">
                 <ScrollViewer x:Name="MonitorView" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="22,16,22,20" MaxWidth="1260" Spacing="14">
-                        <Grid x:Name="HomeHeading" ColumnSpacing="12" RowSpacing="8" SizeChanged="HomeHeadingResized">
+                    <StackPanel Margin="20,14,20,20" MaxWidth="1440" Spacing="12">
+                        <Grid ColumnSpacing="12" RowSpacing="8" SizeChanged="HomeHeadingResized">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <StackPanel Spacing="4">
+                            <StackPanel Spacing="2">
                                 <TextBlock Text="System overview" Style="{StaticResource TitleTextBlockStyle}"
-                                       AutomationProperties.HeadingLevel="Level1"/>
+                                           AutomationProperties.HeadingLevel="Level1"/>
                                 <TextBlock x:Name="MonitorState" Text="Monitoring paused" Style="{StaticResource Muted}"
-                                       AutomationProperties.LiveSetting="Polite"/>
+                                           AutomationProperties.LiveSetting="Polite"/>
                                 <TextBlock x:Name="SampleTime" Text="Waiting for first sample" Style="{StaticResource Muted}"/>
                             </StackPanel>
-                            <StackPanel x:Name="HomeOptions" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Button Content="Startup options" VerticalAlignment="Center">
+                            <StackPanel x:Name="HomeOptions" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                                <Button Content="Startup options">
                                     <Button.Flyout>
                                         <MenuFlyout>
                                             <MenuFlyoutItem Text="Windows service" Click="WindowsServiceClicked"/>
@@ -87,7 +96,7 @@
                                         </MenuFlyout>
                                     </Button.Flyout>
                                 </Button>
-                                <ComboBox x:Name="AppearancePicker" AutomationProperties.Name="App theme" VerticalAlignment="Center" SelectionChanged="AppearanceChanged">
+                                <ComboBox x:Name="AppearancePicker" AutomationProperties.Name="App theme" SelectionChanged="AppearanceChanged">
                                     <ComboBoxItem Content="System"/>
                                     <ComboBoxItem Content="Light"/>
                                     <ComboBoxItem Content="Dark"/>
@@ -101,87 +110,6 @@
                             </InfoBar.ActionButton>
                         </InfoBar>
 
-                        <Grid x:Name="MetricGrid" ColumnSpacing="12" RowSpacing="12" SizeChanged="MetricGridResized">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Border x:Name="CpuCard" Style="{StaticResource Surface}">
-                                <StackPanel Spacing="6">
-                                    <TextBlock Text="CPU package" Style="{StaticResource BodyStrongTextBlockStyle}"/>
-                                    <TextBlock x:Name="CpuValue" Text="Unavailable" Style="{StaticResource Metric}" TextWrapping="Wrap" AutomationProperties.Name="CPU package temperature"/>
-                                    <TextBlock x:Name="HomeCpuUsage" Text="Usage &#x2014;" Style="{StaticResource Muted}"/>
-                                    <TextBlock x:Name="CpuFanValue" Text="CPU fan —" Style="{StaticResource Muted}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border x:Name="GpuCard" Grid.Column="1" Style="{StaticResource Surface}">
-                                <StackPanel Spacing="6">
-                                    <TextBlock Text="GPU edge" Style="{StaticResource BodyStrongTextBlockStyle}"/>
-                                    <TextBlock x:Name="GpuValue" Text="Unavailable" Style="{StaticResource Metric}" TextWrapping="Wrap" AutomationProperties.Name="GPU edge temperature"/>
-                                    <TextBlock x:Name="HomeGpuUsage" Text="Usage &#x2014;" Style="{StaticResource Muted}"/>
-                                    <TextBlock x:Name="HotspotValue" Text="Hotspot —" Style="{StaticResource Muted}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border x:Name="FanCard" Grid.Column="2" Style="{StaticResource Surface}">
-                                <StackPanel Spacing="6">
-                                    <TextBlock Text="EZ-Connect" Style="{StaticResource BodyStrongTextBlockStyle}"/>
-                                    <TextBlock x:Name="CaseFanValue" Text="Unavailable" Style="{StaticResource Metric}" TextWrapping="Wrap" AutomationProperties.Name="EZ-Connect RPM"/>
-                                    <TextBlock Text="Case fan tachometer" Style="{StaticResource Muted}"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-
-                        <Border Style="{StaticResource Surface}">
-                            <Grid ColumnSpacing="12" RowSpacing="8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <HyperlinkButton Content="Cooling" Tag="cooling" Click="HomeFeatureClicked" Padding="0,4"/>
-                                <TextBlock x:Name="HomeCoolingStatus" Grid.Column="1" Text="BIOS in control" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                <HyperlinkButton Grid.Row="1" Content="Lighting" Tag="lighting" Click="HomeFeatureClicked" Padding="0,4"/>
-                                <TextBlock x:Name="HomeLightingStatus" Grid.Row="1" Grid.Column="1" Text="Awaiting confirmation" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                <HyperlinkButton Grid.Row="2" Content="AIO display" Tag="display" Click="HomeFeatureClicked" Padding="0,4"/>
-                                <TextBlock x:Name="HomeDisplayStatus" Grid.Row="2" Grid.Column="1" Text="Idle" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Border>
-
-                        <Border Style="{StaticResource Surface}">
-                            <StackPanel Spacing="13">
-                                <TextBlock Text="Temperature history" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
-                                <StackPanel Orientation="Horizontal" Spacing="18">
-                                    <TextBlock Text="━  CPU package" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
-                                    <TextBlock Text="┄  GPU edge" Foreground="{ThemeResource GpuPlotBrush}"/>
-                                </StackPanel>
-                                <Grid ColumnSpacing="10" Height="116">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="*"/>
-                                        <RowDefinition Height="*"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <TextBlock x:Name="TopTemperature" Text="100 °C" Style="{StaticResource Muted}"/>
-                                    <TextBlock x:Name="MidTemperature" Grid.Row="1" Text="50 °C" Style="{StaticResource Muted}"/>
-                                    <TextBlock x:Name="BottomTemperature" Grid.Row="2" Text="0 °C" Style="{StaticResource Muted}"/>
-                                    <Grid x:Name="TrendSurface" Grid.Column="1" Grid.RowSpan="3" SizeChanged="TrendResized">
-                                        <Border BorderThickness="0,1,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"/>
-                                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" VerticalAlignment="Center"/>
-                                        <Canvas IsHitTestVisible="False">
-                                            <Path x:Name="CpuLine" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2.5"/>
-                                            <Path x:Name="GpuLine" Stroke="{ThemeResource GpuPlotBrush}" StrokeThickness="2.5" StrokeDashArray="4,2"/>
-                                        </Canvas>
-                                        <TextBlock x:Name="TrendEmpty" Text="Start live monitoring to plot sensor history."
-                                                   Style="{StaticResource Muted}" VerticalAlignment="Center"
-                                                   HorizontalAlignment="Center" Margin="12,0"/>
-                                    </Grid>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
                         <CommandBar x:Name="MonitorActions" HorizontalAlignment="Left" DefaultLabelPosition="Right" IsOpen="False">
                             <AppBarButton x:Name="StartMonitorButton" Icon="Pause" Label="Pause monitoring" Click="StartMonitorClicked"/>
                             <AppBarButton x:Name="ReadNowButton" Icon="Refresh" Label="Sample once" Click="ReadNowClicked"/>
@@ -189,7 +117,115 @@
                                 <AppBarButton x:Name="HomeDisplay" Icon="Video" Label="Start AIO display" Click="HomeStartDisplayClicked"/>
                             </CommandBar.SecondaryCommands>
                         </CommandBar>
-                        <TextBlock x:Name="MonitorSourceText" Text="Checking available sensors…" Style="{StaticResource Muted}"/>
+
+                        <Grid x:Name="MetricGrid" ColumnSpacing="12" RowSpacing="12" SizeChanged="MetricGridResized">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Border Style="{StaticResource TelemetrySurface}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="CPU temperature" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                               AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBlock Text="CPU package" Style="{StaticResource Muted}"/>
+                                    <Border x:Name="CpuGaugeHost" Height="140">
+                                        <Path x:Name="CpuGaugeTrack" Stroke="{ThemeResource CpuPlotBrush}" StrokeThickness="11" Opacity="0.21"/>
+                                    </Border>
+                                    <TextBlock x:Name="HomeCpuUsage" Text="Usage —" Style="{StaticResource Muted}"/>
+                                    <TextBlock x:Name="CpuFanValue" Text="CPU fan —" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource TelemetrySurface}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="GPU temperature" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                               AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBlock Text="GPU edge" Style="{StaticResource Muted}"/>
+                                    <Border x:Name="GpuGaugeHost" Height="140">
+                                        <Path x:Name="GpuGaugeTrack" Stroke="{ThemeResource GpuPlotBrush}" StrokeThickness="11" Opacity="0.21"/>
+                                    </Border>
+                                    <TextBlock x:Name="HomeGpuUsage" Text="Usage —" Style="{StaticResource Muted}"/>
+                                    <TextBlock x:Name="HotspotValue" Text="Hotspot —" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="ClockCard" Grid.Column="2" Style="{StaticResource TelemetrySurface}">
+                                <Grid RowSpacing="5">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="CPU clock speed" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                               AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBlock x:Name="ClockValue" Grid.Row="1" Text="Unavailable" Style="{StaticResource Muted}"/>
+                                    <local:TelemetryChart x:Name="ClockChart" Grid.Row="2" MinHeight="150" Margin="0,6,0,0"
+                                                          PrimaryBrush="{ThemeResource CpuPlotBrush}"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <Grid x:Name="HistoryGrid" ColumnSpacing="12" RowSpacing="12" SizeChanged="HistoryGridResized">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Border Style="{StaticResource TelemetrySurface}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Temperature history (°C)" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                               AutomationProperties.HeadingLevel="Level2"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Line X1="0" Y1="1" X2="13" Y2="1" Stroke="{ThemeResource CpuPlotBrush}"
+                                                  StrokeThickness="2" VerticalAlignment="Center"/>
+                                            <TextBlock Text="CPU package" Style="{StaticResource Muted}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Line X1="0" Y1="1" X2="13" Y2="1" Stroke="{ThemeResource GpuPlotBrush}"
+                                                  StrokeThickness="2" StrokeDashArray="2,1" VerticalAlignment="Center"/>
+                                            <TextBlock Text="GPU edge" Style="{StaticResource Muted}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <local:TelemetryChart x:Name="TemperatureChart" Height="132" Margin="0,4,0,0"
+                                                          PrimaryBrush="{ThemeResource CpuPlotBrush}" SecondaryBrush="{ThemeResource GpuPlotBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource TelemetrySurface}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="EZ-Connect fan speed" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                               AutomationProperties.HeadingLevel="Level2"/>
+                                    <TextBlock x:Name="HomeFanValue" Text="RPM unavailable" Style="{StaticResource Muted}"/>
+                                    <local:TelemetryChart x:Name="FanChart" Height="132" Margin="0,4,0,0"
+                                                          PrimaryBrush="{ThemeResource FanPlotBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Style="{StaticResource Surface}" Padding="14,8">
+                            <Grid x:Name="HomeOutputGrid" ColumnSpacing="16" RowSpacing="8" SizeChanged="HomeOutputGridResized">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <StackPanel Spacing="1">
+                                    <HyperlinkButton Content="Cooling" Tag="cooling" Click="HomeFeatureClicked" Padding="0,4"/>
+                                    <TextBlock x:Name="HomeCoolingStatus" Text="BIOS in control" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="1">
+                                    <HyperlinkButton Content="Lighting" Tag="lighting" Click="HomeFeatureClicked" Padding="0,4"/>
+                                    <TextBlock x:Name="HomeLightingStatus" Text="Awaiting confirmation" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="1">
+                                    <HyperlinkButton Content="AIO display" Tag="display" Click="HomeFeatureClicked" Padding="0,4"/>
+                                    <TextBlock x:Name="HomeDisplayStatus" Text="Idle" Style="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Ellipse x:Name="ConnectionLamp" Width="8" Height="8" Margin="1,5,0,0" VerticalAlignment="Top"
+                                     Fill="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock x:Name="ConnectionHeadline" Text="Checking devices…" TextWrapping="Wrap"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.LiveSetting="Polite"/>
+                                <TextBlock x:Name="ConnectionDetail" Style="{StaticResource Muted}"/>
+                                <TextBlock x:Name="MonitorSourceText" Text="Checking available sensors…" Style="{StaticResource Muted}"/>
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </ScrollViewer>
 
@@ -361,55 +397,65 @@
                         <Grid x:Name="LightingTiles" ColumnSpacing="8" RowSpacing="8" SizeChanged="LightingTilesResized"/>
                         <Grid x:Name="LightingLayout" ColumnSpacing="14" RowSpacing="14" SizeChanged="LightingLayoutResized">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <StackPanel x:Name="LightingEditor" Grid.Row="1" Spacing="10">
-                                <TextBlock Text="Colours" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <Border x:Name="PrimarySample" Width="36" Height="32" VerticalAlignment="Bottom" CornerRadius="4"
-                                            BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"/>
-                                    <TextBox x:Name="HexColour" Grid.Column="1" Header="Hex colour" Text="408BFF" MaxLength="7" TextChanged="LightingHexChanged"/>
-                                    <Button x:Name="PrimaryColourButton" Grid.Column="2" VerticalAlignment="Bottom" Content="Pick colour" AutomationProperties.Name="Pick primary colour">
-                                        <Button.Flyout>
-                                            <Flyout Opening="PrimaryPickerOpening">
-                                                <ColorPicker x:Name="PrimaryPicker" ColorChanged="PrimaryPickerChanged" IsAlphaEnabled="False"/>
-                                            </Flyout>
-                                        </Button.Flyout>
-                                    </Button>
-                                </Grid>
-                                <Grid x:Name="SecondaryColourRow" ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <Border x:Name="SecondarySample" Width="36" Height="32" VerticalAlignment="Bottom" CornerRadius="4"
-                                            BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"/>
-                                    <TextBox x:Name="SecondaryHexColour" Grid.Column="1" Header="Secondary hex" Text="B45CFF" MaxLength="7" TextChanged="LightingHexChanged"/>
-                                    <Button x:Name="SecondaryColourButton" Grid.Column="2" VerticalAlignment="Bottom" Content="Pick colour" AutomationProperties.Name="Pick secondary colour">
-                                        <Button.Flyout>
-                                            <Flyout Opening="SecondaryPickerOpening">
-                                                <ColorPicker x:Name="SecondaryPicker" ColorChanged="SecondaryPickerChanged" IsAlphaEnabled="False"/>
-                                            </Flyout>
-                                        </Button.Flyout>
-                                    </Button>
-                                </Grid>
-                                <TextBlock x:Name="LightingInputState" Style="{StaticResource Muted}"/>
-                                <RadioButtons x:Name="SwatchTarget" MaxColumns="2" SelectedIndex="0" AutomationProperties.Name="Palette target">
-                                    <x:String>Primary</x:String><x:String>Secondary</x:String>
-                                </RadioButtons>
-                                <Grid x:Name="PresetSwatches" ColumnSpacing="6" RowSpacing="6" SizeChanged="SwatchesResized"/>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="Saved colours" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}"/>
-                                    <Button x:Name="SaveSwatchButton" Grid.Column="1" Content="Save colour" Click="SaveSwatchClicked"/>
-                                </Grid>
-                                <Grid x:Name="CustomSwatches" ColumnSpacing="6" RowSpacing="6" SizeChanged="SwatchesResized"/>
-                                <TextBlock x:Name="SwatchEmpty" Text="No saved colours yet." Style="{StaticResource Muted}"/>
-                            </StackPanel>
-                            <Grid x:Name="LightingControlsPanel" RowSpacing="12" VerticalAlignment="Top">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Border x:Name="ColourStudio" Style="{StaticResource Surface}" Padding="14" VerticalAlignment="Top">
+                                    <StackPanel Spacing="12">
+                                        <TextBlock Text="Colour picker" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                        <RadioButtons x:Name="SwatchTarget" MaxColumns="2" SelectedIndex="0" SelectionChanged="ColourTargetChanged"
+                                                      AutomationProperties.Name="Colour to edit">
+                                            <x:String>Primary</x:String><x:String>Secondary</x:String>
+                                        </RadioButtons>
+                                        <ColorPicker x:Name="StudioPicker" HorizontalAlignment="Stretch" MaxWidth="372"
+                                                     ColorSpectrumShape="Box" ColorSpectrumComponents="SaturationValue"
+                                                     IsAlphaEnabled="False" IsColorPreviewVisible="True"
+                                                     IsHexInputVisible="False" IsMoreButtonVisible="True" IsColorChannelTextInputVisible="True"
+                                                     IsColorSliderVisible="True" ColorChanged="StudioPickerChanged"
+                                                     AutomationProperties.Name="Lighting colour"/>
+                                        <Grid x:Name="PrimaryColourRow" ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBox x:Name="HexColour" Header="Hex colour" Text="#408BFF" MaxLength="7"
+                                                     FontFamily="Consolas" TextChanged="LightingHexChanged"/>
+                                            <Button x:Name="CopyPrimaryHex" Grid.Column="1" VerticalAlignment="Bottom" Content="Copy"
+                                                    AutomationProperties.Name="Copy primary hex code" Click="CopyColourClicked"/>
+                                        </Grid>
+                                        <Grid x:Name="SecondaryColourRow" ColumnSpacing="8" Visibility="Collapsed">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBox x:Name="SecondaryHexColour" Header="Secondary hex" Text="#B45CFF" MaxLength="7"
+                                                     FontFamily="Consolas" TextChanged="LightingHexChanged"/>
+                                            <Button x:Name="CopySecondaryHex" Grid.Column="1" VerticalAlignment="Bottom" Content="Copy"
+                                                    AutomationProperties.Name="Copy secondary hex code" Click="CopyColourClicked"/>
+                                        </Grid>
+                                        <TextBlock x:Name="CopyColourStatus" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+                                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                                        <TextBlock Text="Colour presets" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3"/>
+                                        <Grid x:Name="PresetSwatches" ColumnSpacing="6" RowSpacing="6" SizeChanged="SwatchesResized"/>
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Saved colours" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                       AutomationProperties.HeadingLevel="Level3" TextWrapping="Wrap"/>
+                                            <Button x:Name="SaveSwatchButton" Grid.Column="1" Content="Save colour" Click="SaveSwatchClicked"/>
+                                        </Grid>
+                                        <Grid x:Name="CustomSwatches" ColumnSpacing="6" RowSpacing="6" SizeChanged="SwatchesResized"/>
+                                        <TextBlock x:Name="SwatchEmpty" Text="No saved colours yet." Style="{StaticResource Muted}"/>
+                                    </StackPanel>
+                            </Border>
+                            <StackPanel x:Name="LightingControlsPanel" Grid.Row="1" VerticalAlignment="Top" Spacing="14">
                                 <Border Style="{StaticResource Surface}">
                                     <StackPanel Spacing="9">
-                                        <TextBlock Text="Selected headers" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                        <TextBlock Text="Effect and output" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
                                         <TextBlock x:Name="LightingTargetSummary" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
-                                        <TextBlock x:Name="LightingApplyHint" Style="{StaticResource Muted}"/>
+                                        <TextBlock x:Name="LightingPreviewLabel" Text="Output preview" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                        <Border x:Name="LightingOutputPreview" Height="28" CornerRadius="6" BorderThickness="1"
+                                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"/>
+                                        <StackPanel x:Name="LightingLevels" Spacing="5">
+                                            <Slider x:Name="BrightnessSlider" Minimum="0" Maximum="100" Value="100" StepFrequency="1"
+                                                    SmallChange="1" LargeChange="10" ValueChanged="LightingLevelChanged" AutomationProperties.Name="Brightness percent"/>
+                                            <Slider x:Name="OpacitySlider" Minimum="0" Maximum="100" Value="100" StepFrequency="1"
+                                                    SmallChange="1" LargeChange="10" ValueChanged="LightingLevelChanged" AutomationProperties.Name="Opacity percent"/>
+                                            <TextBlock Text="Lower opacity blends the colour towards off." Style="{StaticResource Muted}"/>
+                                        </StackPanel>
                                         <ComboBox x:Name="PatternPicker" Header="Mode" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="LightingEditorChanged">
                                             <x:String>Solid</x:String><x:String>Breathing</x:String><x:String>Crossfade</x:String><x:String>Alternate</x:String><x:String>Rainbow</x:String>
                                             <x:String>Board breathing</x:String><x:String>Board colour ring</x:String>
@@ -421,6 +467,8 @@
                                             <x:String>Slow</x:String><x:String>Medium</x:String><x:String>Fast</x:String>
                                         </ComboBox>
                                         <TextBlock x:Name="LightingPlaybackHint" Style="{StaticResource Muted}" Visibility="Collapsed"/>
+                                        <TextBlock x:Name="LightingApplyHint" Style="{StaticResource Muted}"/>
+                                        <TextBlock x:Name="LightingInputState" Style="{StaticResource Muted}"/>
                                         <CheckBox x:Name="SyncLighting" Content="Use the same effect across the group" IsChecked="True"
                                                   Checked="LightingTargetsChanged" Unchecked="LightingTargetsChanged"/>
                                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -429,7 +477,9 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <StackPanel Grid.Row="1" Spacing="6">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="Colour themes" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+                                    <Grid x:Name="ThemeSwatches" ColumnSpacing="6" RowSpacing="6" SizeChanged="SwatchesResized"/>
                                     <TextBlock x:Name="LightingEditorTitle" Text="JAF" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -437,7 +487,7 @@
                                         <Button x:Name="SaveAliasButton" Grid.Column="1" VerticalAlignment="Bottom" Content="Save name" Click="SaveAliasClicked"/>
                                     </Grid>
                                 </StackPanel>
-                            </Grid>
+                            </StackPanel>
                         </Grid>
                     </StackPanel>
                 </ScrollViewer>

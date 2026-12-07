@@ -1,7 +1,6 @@
 # Plan
 
-1. [done] Review the app and its safety checks — Reviewing the app
-2. [done] Make the cooling curve editable — Building the cooling editor
-3. [done] Bring live readings and states to Home — Updating the dashboard
-4. [done] Clarify lighting, display and profile settings — Improving output controls
-5. [done] Build and test without hardware — Checking the build and simulations
+1. [done] Review the existing WinUI app and build
+2. [done] Update Home gauges and device status
+3. [done] Improve the colour picker, themes and lighting levels
+4. [done] Build the Windows app and run rebuild_check

@@ -42,6 +42,9 @@ internal static class WindowsUsb
         return devices.OrderBy(device => device.HardwareId, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    internal static IEnumerable<string> ReadPresentHardwareIds() =>
+        ReadInstanceIds().Select(UsbDevice.HardwareIdFrom).OfType<string>();
+
     private static string[] ReadInstanceIds()
     {
         const string enumerator = "USB";
